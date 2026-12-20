@@ -159,6 +159,7 @@ class ContractDetailState(rx.State):
     network_label: str = ""
     license_label: str = ""
     documentation_url: str = ""
+    package_href: str = ""
     source_repository_url: str = ""
     browse_href: str = BROWSE_ROUTE
 
@@ -608,6 +609,7 @@ class ContractDetailState(rx.State):
         )
         self.license_label = snapshot.license_name or ""
         self.documentation_url = snapshot.documentation_url or ""
+        self.package_href = snapshot.package_href
         self.source_repository_url = snapshot.source_repository_url or ""
         self.browse_href = BROWSE_ROUTE
 
@@ -670,6 +672,7 @@ class ContractDetailState(rx.State):
         self.network_label = ""
         self.license_label = ""
         self.documentation_url = ""
+        self.package_href = ""
         self.source_repository_url = ""
         self.browse_href = BROWSE_ROUTE
         self._reset_engagement_state()

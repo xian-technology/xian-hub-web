@@ -12,13 +12,13 @@ from contracting_hub.components import (
     contract_rating_summary,
     page_section,
 )
-from contracting_hub.components.catalog_metric import catalog_metric
+from contracting_hub.pages.packages import catalog_section
 from contracting_hub.services.homepage import (
     HomePageContractSummary,
-    HomePageSnapshot,
     load_public_home_page_snapshot_safe,
 )
 from contracting_hub.states import AuthState
+from contracting_hub.states.packages import PackageState
 from contracting_hub.utils import build_contract_rating_display, format_contract_calendar_date
 from contracting_hub.utils.meta import (
     APP_NAME,
@@ -29,7 +29,7 @@ from contracting_hub.utils.meta import (
 )
 
 ROUTE = HOME_ROUTE
-ON_LOAD = AuthState.sync_auth_state
+ON_LOAD = [AuthState.sync_auth_state, PackageState.load_catalog]
 
 
 def _resolve_contract_context(summary: HomePageContractSummary, section_key: str) -> str:
@@ -174,55 +174,12 @@ def _home_section(
     )
 
 
-def _home_overview(snapshot: HomePageSnapshot) -> rx.Component:
-    """Render the top-level homepage overview panel."""
-    return page_section(
-        rx.grid(
-            rx.vstack(
-                rx.heading(
-                    "Curated contracts surfaced by engagement and fresh releases.",
-                    size="6",
-                    font_family="var(--hub-font-display)",
-                    letter_spacing="-0.04em",
-                    color="var(--hub-color-text)",
-                    max_width="32rem",
-                ),
-                rx.text(
-                    (
-                        "Featured entries highlight editorial picks, trending ranks by "
-                        "engagement, and recently updated tracks fresh releases."
-                    ),
-                    color="var(--hub-color-text-muted)",
-                    max_width="38rem",
-                    font_size="0.95rem",
-                    line_height="1.6",
-                ),
-                align="start",
-                gap="var(--hub-space-3)",
-                width="100%",
-            ),
-            rx.grid(
-                catalog_metric("Featured", str(len(snapshot.featured_contracts))),
-                catalog_metric("Trending", str(len(snapshot.trending_contracts))),
-                catalog_metric("Updated", str(len(snapshot.recently_updated_contracts))),
-                columns="2",
-                gap="var(--hub-space-2)",
-                width="100%",
-            ),
-            columns=rx.breakpoints(initial="1", lg="3fr 2fr"),
-            gap="var(--hub-space-6)",
-            width="100%",
-            align_items="center",
-        ),
-        custom_attrs={"data-testid": "home-overview"},
-    )
-
-
 def index() -> rx.Component:
     """Render the public homepage with the core discovery sections."""
     snapshot = load_public_home_page_snapshot_safe()
     return app_shell(
-        _home_overview(snapshot),
+        catalog_section(),
+        rx.heading("Contract activity", size="6"),
         rx.grid(
             _home_section(
                 "Featured Contracts",

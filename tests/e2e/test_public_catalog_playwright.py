@@ -115,3 +115,22 @@ def test_anonymous_users_can_open_contract_detail_switch_versions_and_view_diffs
     expect(source_viewer).to_contain_text("legacy escrow")
     expect(version_history).to_contain_text("Historical release")
     expect(diff_viewer).to_contain_text("Initial public release")
+
+
+def test_package_search_and_pinned_navigation(page: Page, live_server_url: str):
+    page.goto(live_server_url)
+    catalog = page.get_by_test_id("package-catalog")
+    expect(catalog.get_by_text("Payments", exact=True)).to_be_visible()
+    catalog.get_by_label("Search packages").fill("con_escrow")
+    catalog.get_by_label("Package type").select_option("product")
+    catalog.get_by_role("button", name="Search").click()
+    expect(page).to_have_url(f"{live_server_url}/?kind=product&query=con_escrow")
+    catalog.get_by_text("Payments", exact=True).click()
+    expect(page).to_have_url(f"{live_server_url}/packages/payments?version=3.0.0")
+    page.reload()
+    page.get_by_text("con_escrow", exact=True).click()
+    expect(page).to_have_url(f"{live_server_url}/contracts/escrow?version=2.0.0")
+    page.get_by_text("View package release").click()
+    expect(page.get_by_text("con_escrow", exact=True)).to_be_visible()
+    page.goto(f"{live_server_url}/packages/payments?version=9.9.9")
+    expect(page.get_by_text("Package release not found")).to_be_visible()

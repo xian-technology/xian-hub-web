@@ -73,6 +73,11 @@ def test_home_page_uses_the_shared_shell(app_module: dict[str, object]) -> None:
     assert "Recently Updated" in rendered_text
     assert "Recently Deployed" not in rendered_text
     assert APP_NAME in rendered_text
-    assert "Curated Xian smart contracts" in rendered_text
+    assert "Xian products and smart contracts" in rendered_text
     for pillar in SHELL_PILLARS:
         assert pillar in rendered_text
+
+
+def test_package_discovery_and_release_routes(app_module):
+    assert "/packages/[slug]" in {route for route, *_ in app_module["PAGES"]}
+    assert "Packages" in _rendered_text(app_module["index"]().render())

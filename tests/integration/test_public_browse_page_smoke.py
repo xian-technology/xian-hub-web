@@ -72,4 +72,4 @@ def test_browse_page_renders_filters_sort_controls_and_public_shell() -> None:
     assert "Browse Controls" in rendered_text
     assert "Apply filters" in rendered_text
     assert "Loading catalog results" in rendered_text
-    assert "Browse" in rendered_text
+    assert "Contracts" in rendered_text

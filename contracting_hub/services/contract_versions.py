@@ -34,6 +34,7 @@ class ContractVersionServiceErrorCode(StrEnum):
     """Stable version-storage failures exposed to callers."""
 
     CONTRACT_NOT_FOUND = "contract_not_found"
+    OWNER_REQUIRED = "owner_required"
     DUPLICATE_VERSION = "duplicate_version"
     INVALID_CHANGELOG = "invalid_changelog"
     LINT_EXECUTION_FAILED = "lint_execution_failed"
@@ -79,6 +80,7 @@ def create_contract_version(
     status: PublicationStatus | str = PublicationStatus.DRAFT,
     published_at: datetime | None = None,
     previous_version_semantic_version: str | None = None,
+    owner_package_slug: str | None = None,
     auto_commit: bool = True,
 ) -> ContractVersion:
     """Create a new append-only contract version row for the target contract."""
@@ -92,6 +94,12 @@ def create_contract_version(
             details={"contract_slug": contract_slug},
         )
 
+    if contract.owner_package_slug != owner_package_slug:
+        raise ContractVersionServiceError(
+            ContractVersionServiceErrorCode.OWNER_REQUIRED,
+            f"Import a release from the contract owner ({contract.owner_package_slug}).",
+            field="source_code",
+        )
     normalized_version = validate_semantic_version(semantic_version)
     normalized_status = validate_publication_status(status)
     snapshot = validate_contract_source_code(source_code)

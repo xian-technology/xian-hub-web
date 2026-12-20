@@ -22,6 +22,7 @@ def _load_data_layer() -> None:
 def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
     """Load public pages when the app file is executed by path."""
     _ensure_project_root_on_path()
+    packages = importlib.import_module("contracting_hub.pages.packages")
     home_module = importlib.import_module("contracting_hub.pages.home")
     browse_module = importlib.import_module("contracting_hub.pages.browse")
     detail_module = importlib.import_module("contracting_hub.pages.contract_detail")
@@ -46,6 +47,7 @@ def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
     meta_module = importlib.import_module("contracting_hub.utils.meta")
     return (
         (home_module.ROUTE, home_module.index, meta_module.APP_NAME, home_module.ON_LOAD),
+        (packages.ROUTE, packages.index, f"Package | {meta_module.APP_NAME}", packages.ON_LOAD),
         (
             browse_module.ROUTE,
             browse_module.index,

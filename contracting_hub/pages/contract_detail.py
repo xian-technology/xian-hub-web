@@ -471,8 +471,12 @@ def _header_actions() -> rx.Component:
                     custom_attrs={"data-testid": "contract-playground-link"},
                 ),
             ),
+            rx.cond(
+                ContractDetailState.package_href != "",
+                rx.link("View package release", href=ContractDetailState.package_href),
+            ),
             rx.link(
-                rx.button("Browse catalog", size="3", variant="soft"),
+                rx.button("Browse contracts", size="3", variant="soft"),
                 href=ContractDetailState.browse_href,
                 text_decoration="none",
             ),

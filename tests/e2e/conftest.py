@@ -35,6 +35,11 @@ from contracting_hub.models import (
 )
 from contracting_hub.services import create_contract_version
 from contracting_hub.services.auth import hash_password
+from contracting_hub.services.contract_packages import (
+    attach_contract_version_to_package_release,
+    create_contract_package,
+    create_contract_package_release,
+)
 
 
 @pytest.fixture(scope="session")
@@ -203,7 +208,7 @@ def _seed_public_catalog(session: Session) -> None:
         changelog="Draft-only release.",
         status=PublicationStatus.DRAFT,
     )
-    create_contract_version(
+    current = create_contract_version(
         session=session,
         contract_slug="escrow",
         semantic_version="2.0.0",
@@ -244,6 +249,24 @@ def _seed_public_catalog(session: Session) -> None:
         status=PublicationStatus.DRAFT,
     )
 
+    package = create_contract_package(
+        session=session,
+        slug="payments",
+        display_name="Payments",
+        kind="product",
+        short_summary="Settle an escrow",
+        long_description="Escrow payments",
+        status=PublicationStatus.PUBLISHED,
+    )
+    release = create_contract_package_release(
+        session=session,
+        package_slug=package.slug,
+        semantic_version="3.0.0",
+        status=PublicationStatus.PUBLISHED,
+    )
+    attach_contract_version_to_package_release(
+        session=session, release_id=release.id, contract_version_id=current.id, role="escrow"
+    )
     session.add_all(
         [
             Star(user_id=bob.id, contract_id=escrow.id),

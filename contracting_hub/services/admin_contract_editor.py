@@ -410,6 +410,16 @@ def update_admin_contract_metadata(
         excluded_contract_id=contract_id,
     )
 
+    if contract.owner_package_slug and (
+        contract.contract_name != normalized.contract_name
+        or contract.source_repository_url != normalized.source_repository_url
+        or contract.slug != normalized.slug
+    ):
+        raise AdminContractEditorServiceError(
+            AdminContractEditorServiceErrorCode.INVALID_CONTRACT_NAME,
+            "The owning package controls this contract's name, slug and repository.",
+            field="contract_name",
+        )
     contract.slug = normalized.slug
     contract.contract_name = normalized.contract_name
     contract.display_name = normalized.display_name

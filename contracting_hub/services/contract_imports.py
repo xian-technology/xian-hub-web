@@ -46,6 +46,7 @@ PACKAGE_IMPORT_TAG = "imported"
 class ContractImportErrorCode(StrEnum):
     """Stable import failures exposed by manifest import workflows."""
 
+    OWNER_CONFLICT = "owner_conflict"
     ARTIFACT_CONFLICT = "artifact_conflict"
     CONTRACT_VERSION_CONFLICT = "contract_version_conflict"
     INVALID_CONTRACT_ENTRY = "invalid_contract_entry"
@@ -104,6 +105,7 @@ class BundleManifest:
     path: Path
     root: Path
     manifest_hash_sha256: str
+    manifest_text: str
     package_slug: str
     package_display_name: str
     semantic_version: str
@@ -150,7 +152,6 @@ def import_contract_bundle_manifest(
 
     package_repository = ContractPackageRepository(session)
     version_repository = ContractVersionRepository(session)
-    warnings: list[str] = []
     package_created = False
     release_created = False
     contracts_created = 0
@@ -177,13 +178,8 @@ def import_contract_bundle_manifest(
                 auto_commit=False,
             )
             package_created = True
-        else:
-            _warn_if_different(
-                warnings,
-                label="package source repository",
-                stored=package.source_repository_url,
-                imported=manifest.source_repository_url,
-            )
+        elif package.source_repository_url != manifest.source_repository_url:
+            raise _owner_error(package.slug, package.source_repository_url)
 
         release = package_repository.get_package_release(package.id, manifest.semantic_version)
         if release is None:
@@ -202,6 +198,12 @@ def import_contract_bundle_manifest(
             release_created = True
         else:
             _assert_existing_release_matches(release, manifest)
+
+        if (
+            release.manifest_text is None
+            and release.manifest_hash_sha256 == manifest.manifest_hash_sha256
+        ):
+            release.manifest_text = manifest.manifest_text
 
         for contract_definition in manifest.contracts:
             contract, created_contract = _get_or_create_manifest_contract(
@@ -223,6 +225,7 @@ def import_contract_bundle_manifest(
                 version = create_contract_version(
                     session=session,
                     contract_slug=contract.slug,
+                    owner_package_slug=package.slug,
                     semantic_version=manifest.semantic_version,
                     source_code=contract_definition.source_code,
                     changelog=_imported_version_changelog(manifest, contract_definition),
@@ -279,7 +282,7 @@ def import_contract_bundle_manifest(
         versions_existing=versions_existing,
         artifacts_created=artifacts_created,
         artifacts_existing=artifacts_existing,
-        warnings=tuple(warnings),
+        warnings=(),
     )
 
 
@@ -364,7 +367,7 @@ def load_contract_bundle_manifest(manifest_path: str | Path) -> BundleManifest:
         or f"Imported contract package {package_display_name}."
     )
     source_payload = _optional_object(payload, "source")
-    source_repository_url = _optional_string(source_payload, "repo") if source_payload else None
+    source_repository_url = _required_string(source_payload or {}, "repo", field="source.repo")
     source_commit = _optional_string(source_payload, "commit") if source_payload else None
     contract_payloads = payload.get("contracts")
     if not isinstance(contract_payloads, list) or not contract_payloads:
@@ -383,11 +386,18 @@ def load_contract_bundle_manifest(manifest_path: str | Path) -> BundleManifest:
             index=index,
             seen_names=contract_names,
         )
+        if any(other.path.casefold() == contract.path.casefold() for other in contracts):
+            raise ContractImportError(
+                ContractImportErrorCode.INVALID_CONTRACT_ENTRY,
+                "Duplicate bundle source path.",
+                field="path",
+            )
         contracts.append(contract)
 
     return BundleManifest(
         path=resolved_path,
         root=root,
+        manifest_text=raw_bytes.decode("utf-8"),
         manifest_hash_sha256=hashlib.sha256(raw_bytes).hexdigest(),
         package_slug=package_slug,
         package_display_name=package_display_name,
@@ -396,6 +406,13 @@ def load_contract_bundle_manifest(manifest_path: str | Path) -> BundleManifest:
         source_repository_url=source_repository_url,
         source_commit=source_commit,
         contracts=tuple(contracts),
+    )
+
+
+def valid_source_path(path: str) -> bool:
+    """Only allow portable, unambiguous archive members."""
+    return path.endswith(".py") and all(
+        re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*", part) for part in path.split("/")
     )
 
 
@@ -437,6 +454,12 @@ def _load_manifest_contract(
         field=f"contracts[{index}].path",
         code=ContractImportErrorCode.INVALID_CONTRACT_ENTRY,
     )
+    if not valid_source_path(source_path):
+        raise ContractImportError(
+            ContractImportErrorCode.INVALID_CONTRACT_ENTRY,
+            "Expected a package-relative Python source path.",
+            field="path",
+        )
     source_file = (root / source_path).resolve()
     try:
         source_file.relative_to(root)
@@ -522,6 +545,11 @@ def _get_or_create_manifest_contract(
 ) -> tuple[Contract, bool]:
     contract = _get_contract_by_name(session, contract_definition.name)
     if contract is not None:
+        if (contract.owner_package_slug, contract.source_repository_url) != (
+            manifest.package_slug,
+            manifest.source_repository_url,
+        ):
+            raise _owner_error(contract.contract_name, contract.owner_package_slug)
         return contract, False
 
     contract_slug = _derive_contract_slug(
@@ -542,6 +570,7 @@ def _get_or_create_manifest_contract(
 
     contract = Contract(
         slug=contract_slug,
+        owner_package_slug=manifest.package_slug,
         contract_name=contract_definition.name,
         display_name=_contract_display_name(manifest, contract_definition),
         short_summary=_contract_short_summary(manifest, contract_definition),
@@ -931,15 +960,12 @@ def _relative_manifest_path(manifest: BundleManifest) -> str:
         return manifest.path.name
 
 
-def _warn_if_different(
-    warnings: list[str],
-    *,
-    label: str,
-    stored: str | None,
-    imported: str | None,
-) -> None:
-    if stored and imported and stored != imported:
-        warnings.append(f"Existing {label} {stored!r} differs from manifest value {imported!r}.")
+def _owner_error(name: str, owner: str | None) -> ContractImportError:
+    return ContractImportError(
+        ContractImportErrorCode.OWNER_CONFLICT,
+        f"Cannot import {name!r}. Existing owner is {owner or 'a manual catalog entry'}.",
+        field="source.repo",
+    )
 
 
 def _format_import_report(report: ContractBundleManifestImportReport) -> str:

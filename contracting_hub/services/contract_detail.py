@@ -19,8 +19,10 @@ from contracting_hub.models import (
     PublicationStatus,
 )
 from contracting_hub.repositories import ContractRepository, RatingRepository, StarRepository
+from contracting_hub.repositories.contract_packages import public_releases
 from contracting_hub.services.contract_diffs import build_contract_version_diff
 from contracting_hub.services.contract_metadata import validate_semantic_version
+from contracting_hub.services.package_catalog import release_path
 
 
 @dataclass(frozen=True)
@@ -149,6 +151,7 @@ class ContractDetailSnapshot:
     star_count: int
     rating_count: int
     average_rating: float | None
+    package_href: str = ""
 
 
 def normalize_contract_detail_slug(slug: str | None) -> str | None:
@@ -281,8 +284,15 @@ def load_public_contract_detail_snapshot(
         selected_version=selected_version,
     )
 
+    package_href = ""
+    if contract.owner_package_slug and selected_version:
+        for release in public_releases(session, contract.owner_package_slug):
+            if any(a.contract_version_id == selected_version.id for a in release.artifacts):
+                package_href = release_path(contract.owner_package_slug, release.semantic_version)
+                break
     return ContractDetailSnapshot(
         found=True,
+        package_href=package_href,
         slug=contract.slug,
         display_name=contract.display_name,
         contract_name=contract.contract_name,

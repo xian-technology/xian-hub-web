@@ -2,7 +2,7 @@
 
 from urllib.parse import quote, urlencode
 
-APP_NAME = "contracting-hub"
+APP_NAME = "Xian Hub"
 HOME_ROUTE = "/"
 BROWSE_ROUTE = "/browse"
 DEVELOPER_LEADERBOARD_ROUTE = "/developers"
@@ -18,7 +18,7 @@ ADMIN_CONTRACT_RELATIONS_ROUTE = "/admin/contracts/[slug]/relations"
 CONTRACT_DETAIL_ROUTE = "/contracts/[slug]"
 DEVELOPER_PROFILE_ROUTE = "/developers/[username]"
 HOME_BADGE_TEXT = "Xian Ecosystem"
-HOME_TAGLINE = "Curated smart contracts, version history, and browser experimentation."
+HOME_TAGLINE = "Explore Xian products, standards and reusable smart contracts."
 
 
 def build_contract_detail_path(

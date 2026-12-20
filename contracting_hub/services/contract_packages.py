@@ -41,6 +41,7 @@ ALLOWED_PACKAGE_URL_SCHEMES = frozenset({"http", "https"})
 class ContractPackageServiceErrorCode(StrEnum):
     """Stable package-service failures exposed to callers."""
 
+    OWNER_CONFLICT = "owner_conflict"
     PACKAGE_NOT_FOUND = "package_not_found"
     RELEASE_NOT_FOUND = "release_not_found"
     CONTRACT_VERSION_NOT_FOUND = "contract_version_not_found"
@@ -338,6 +339,13 @@ def attach_contract_version_to_package_release(
             },
         )
 
+    contract = contract_version.contract
+    if contract.owner_package_slug not in (None, release.package.slug):
+        raise ContractPackageServiceError(
+            ContractPackageServiceErrorCode.OWNER_CONFLICT,
+            f"Contract owner is {contract.owner_package_slug!r}.",
+            field="contract_version_id",
+        )
     artifact = ContractPackageReleaseArtifact(
         release_id=release.id,
         contract_version_id=contract_version.id,
@@ -359,6 +367,7 @@ def attach_contract_version_to_package_release(
         deploy_default=bool(deploy_default),
         manifest_metadata=_normalize_manifest_metadata(manifest_metadata),
     )
+    contract.owner_package_slug = release.package.slug
     return _add_with_integrity_handling(
         session=session,
         entity=artifact,

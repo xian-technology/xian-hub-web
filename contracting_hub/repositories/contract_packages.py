@@ -7,10 +7,12 @@ from sqlalchemy.orm import selectinload
 from sqlmodel import Session, select
 
 from contracting_hub.models import (
+    Contract,
     ContractPackage,
     ContractPackageRelease,
     ContractPackageReleaseArtifact,
     ContractVersion,
+    PublicationStatus,
 )
 
 
@@ -106,4 +108,50 @@ def _release_ordering_clause() -> tuple[sa.ColumnElement[object], ...]:
     )
 
 
-__all__ = ["ContractPackageRepository"]
+def public_releases(
+    session: Session, slug: str | None = None, *, version: str | None = None, sources: bool = False
+):
+    """Newest first. Never return an incomplete release or load source for a listing."""
+
+    public = (PublicationStatus.PUBLISHED, PublicationStatus.DEPRECATED)
+    versions = selectinload(ContractPackageRelease.artifacts).selectinload(
+        ContractPackageReleaseArtifact.contract_version
+    )
+    if not sources:
+        versions = versions.load_only(
+            ContractVersion.id, ContractVersion.semantic_version, ContractVersion.source_hash_sha256
+        )
+    private = (
+        select(ContractPackageReleaseArtifact.id)
+        .join(
+            ContractVersion,
+            ContractVersion.id == ContractPackageReleaseArtifact.contract_version_id,
+        )
+        .join(Contract, Contract.id == ContractVersion.contract_id)
+        .where(
+            ContractPackageReleaseArtifact.release_id == ContractPackageRelease.id,
+            sa.or_(ContractVersion.status.not_in(public), Contract.status.not_in(public)),
+        )
+    )
+    query = (
+        select(ContractPackageRelease)
+        .join(ContractPackage, ContractPackage.id == ContractPackageRelease.package_id)
+        .options(
+            selectinload(ContractPackageRelease.package),
+            versions.selectinload(ContractVersion.contract),
+        )
+        .where(
+            ContractPackage.status.in_(public),
+            ContractPackageRelease.status.in_(public),
+            ContractPackageRelease.artifacts.any(),
+            ~private.exists(),
+        )
+        .order_by(*_release_ordering_clause())
+    )
+    if slug is not None:
+        query = query.where(ContractPackage.slug == slug)
+    else:
+        query = query.options(sa.orm.defer(ContractPackageRelease.manifest_text))
+    if version is not None:
+        query = query.where(ContractPackageRelease.semantic_version == version)
+    return session.exec(query).all()

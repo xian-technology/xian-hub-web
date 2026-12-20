@@ -4,8 +4,8 @@ The hub models curated source ownership with three user-facing concepts:
 
 - **Package**: the stable catalog identity for a source owner, product, library,
   standard, or example.
-- **Release**: an immutable version of that package, pinned to a source repo
-  commit or tag and, when available, a manifest hash.
+- **Release**: an immutable version of that package, pinned to a manifest hash
+  and source hashes, with an optional repository commit or tag.
 - **Artifact**: one immutable contract version included in a release.
 
 This keeps the database model simple:
@@ -76,6 +76,28 @@ the existing rows. Re-importing a release with a different manifest hash, source
 commit, contract source hash, or artifact metadata fails so published catalog
 history remains append-only.
 
-In the UI, users should normally care about packages and releases. Artifacts are
-shown as the contracts included in a release, not as a separate top-level object
-that every package author has to understand.
+## Public discovery and downloads
+
+The home page lists each package once, using the most recently published
+complete public release. The package page at `/packages/<slug>?version=<version>`
+resolves each artifact through its contract version ID. A hidden package,
+release, contract or version makes that release unavailable. A missing version
+in a link never falls back to another release.
+
+The ZIP contains the original manifest bytes and the corresponding sources.
+Reimport an identical manifest to enable downloads for pre-existing rows
+that only have the manifest hash. A different hash needs a new release.
+
+## Ownership and upgrades
+
+Back up the database before applying migrations. A contract name is reserved
+for its owning package and repository. Manual entries cannot be silently
+claimed by an import. When another product uses a contract, reference the
+owner and required version in its setup documentation.
+
+The ownership migration archives the former `xian-contracts` XSC-0005 package
+and assigns its two names to `xian-nft`. It keeps historical source versions,
+ratings and contract URLs. Import the current NFT bundle after upgrading.
+Other ambiguous histories are marked `!conflict` in `contracts.owner_package_slug`
+and blocked from new publication pending an operator review of the original
+manifests. Downgrading the schema does not republish a retired package.

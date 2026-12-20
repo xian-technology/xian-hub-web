@@ -29,3 +29,7 @@ scripts/
 .DS_Store
 graphify-out/
 reflex.lock/
+
+# Local quality reports and test overlays
+.metrics/
+target/

@@ -320,6 +320,13 @@ def test_new_platform_requirement_is_visible_on_its_immutable_version(tmp_path: 
             package.artifacts[0].manifest_metadata["metadata"]["platform_dependencies"]
             == requirements
         )
+        from contracting_hub.services.package_catalog import detail
+
+        assert detail(session, "staking", "0.1.0")["items"][0]["requirements"] == ""
+        assert (
+            detail(session, "staking", "0.3.0")["items"][0]["requirements"]
+            == "time_checkpoints v1 + node keeper"
+        )
         assert old.selected_version_changelog == "Imported from contract-bundle.json."
         assert "Declared platform dependencies" in current.selected_version_changelog
         assert '"contract": "time_checkpoints"' in current.selected_version_changelog
@@ -348,3 +355,238 @@ def test_unrelated_artifact_metadata_does_not_change_version_notes(
         import_contract_bundle_manifest(session=session, manifest_path=manifest_path)
         detail = load_public_contract_detail_snapshot(session=session, slug="staking")
         assert detail.selected_version_changelog == "Imported from contract-bundle.json."
+
+
+@pytest.mark.parametrize("change", ["repo", "package", "both"])
+def test_name_cannot_be_claimed_by_another_owner(tmp_path, change):
+    path = _write_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        payload = json.loads(path.read_text())
+        payload["version"] = "0.2.0"
+        if change != "repo":
+            payload["name"] = "another-dex"
+        if change != "package":
+            payload["source"]["repo"] = "https://github.com/other/dex"
+        path.write_text(json.dumps(payload))
+        with pytest.raises(ContractImportError, match="owner"):
+            import_contract_bundle_manifest(session=session, manifest_path=path)
+        assert len(session.exec(select(ContractVersion)).all()) == 2
+
+
+def test_import_excludes_manual_source_edits(tmp_path):
+    from contracting_hub.services.contract_versions import create_contract_version
+
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        with pytest.raises(ValueError, match="owner"):
+            create_contract_version(
+                session=session,
+                contract_slug="staking",
+                semantic_version="1.0.0",
+                source_code="@export\ndef f():\n    return 2\n",
+            )
+
+
+def test_catalog_pins_complete_public_releases_and_downloads(tmp_path):
+    import io
+    from zipfile import ZipFile
+
+    from contracting_hub.models import PublicationStatus
+    from contracting_hub.services.package_catalog import catalog, detail, download
+
+    path = _write_manifest_fixture(tmp_path)
+    original = path.read_bytes()
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        payload = json.loads(original)
+        payload["version"] = "0.2.0"
+        path.write_text(json.dumps(payload))
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        assert [p["version"] for p in catalog(session, "con_pairs", "product")] == ["0.2.0"]
+        assert not catalog(session, "missing")
+        assert not catalog(session, "", "standalone")
+        assert detail(session, "xian-dex", "missing") is None
+        release = detail(session, "xian-dex", "0.1.0")
+        assert [item["name"] for item in release["items"]] == ["con_pairs", "con_dex"]
+        assert release["items"][1]["deployment"] == "Optional"
+        assert release["items"][0]["href"].endswith("?version=0.1.0")
+        assert len(release["versions"]) == 2
+        with ZipFile(io.BytesIO(download(session, "xian-dex", "0.1.0"))) as archive:
+            assert archive.read("contract-bundle.json") == original
+            for entry in payload["contracts"]:
+                assert archive.read(entry["path"]) == (tmp_path / entry["path"]).read_bytes()
+        version = session.exec(
+            select(ContractVersion).where(ContractVersion.semantic_version == "0.2.0")
+        ).first()
+        version.status = PublicationStatus.DRAFT
+        session.commit()
+        assert detail(session, "xian-dex", "0.2.0") is None
+        assert download(session, "xian-dex", "0.2.0") is None
+        assert catalog(session)[0]["version"] == "0.1.0"
+        contract = session.exec(select(Contract)).first()
+        contract.status = PublicationStatus.ARCHIVED
+        session.commit()
+        assert not catalog(session)
+        assert detail(session, "xian-dex") is None
+
+
+def test_single_contract_catalog(tmp_path):
+    from contracting_hub.services.package_catalog import catalog, detail
+
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(
+            session=session, manifest_path=path, package_kind="standalone"
+        )
+        assert catalog(session, "STAKING")[0]["count"] == "1 contract"
+        assert detail(session, "staking")["items"][0]["href"] == "/contracts/staking?version=0.1.0"
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    [
+        "../con_pairs.py",
+        "src/../src/con_pairs.py",
+        "src\\pair.py",
+        "/tmp/pair.py",
+        "contract-bundle.json",
+        "src/con_dex.py",
+    ],
+)
+def test_release_rejects_ambiguous_archive_paths(tmp_path, unsafe):
+    path = _write_manifest_fixture(tmp_path)
+    payload = json.loads(path.read_text())
+    payload["contracts"][0]["path"] = unsafe
+    if unsafe == "src/con_dex.py":
+        payload["contracts"][0]["sha256"] = payload["contracts"][1]["sha256"]
+    path.write_text(json.dumps(payload))
+    with Session(_build_engine()) as session, pytest.raises(ContractImportError):
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+
+
+def test_showcase_import_is_atomic_and_links_to_owners(tmp_path, monkeypatch):
+    from contracting_hub.services import showcase
+    from contracting_hub.services.package_catalog import detail
+
+    monkeypatch.setattr(
+        showcase,
+        "ENTRIES",
+        {"xian-dex": ("product", "Trade tokens."), "missing": ("product", "Other.")},
+    )
+    root = tmp_path / "xian-dex"
+    root.mkdir()
+    _write_manifest_fixture(root)
+    with Session(_build_engine()) as session:
+        with pytest.raises(ContractImportError):
+            showcase.publish(session, tmp_path)
+        assert not session.exec(select(Contract)).all()
+        session.rollback()
+        del showcase.ENTRIES["missing"]
+        showcase.publish(session, tmp_path)
+        showcase.publish(session, tmp_path)
+        release = detail(session, "xian-dex")
+        assert release["summary"] == "Trade tokens."
+        assert len(release["versions"]) == 1
+        assert release["documentation"].endswith("/xian-dex#readme")
+
+
+def test_contract_links_to_its_specific_release(tmp_path):
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        selected = load_public_contract_detail_snapshot(session=session, slug="staking")
+        assert selected.package_href == "/packages/staking?version=0.1.0"
+
+
+def test_attaching_an_import_to_a_second_package_fails(tmp_path):
+    from contracting_hub.services.contract_packages import (
+        attach_contract_version_to_package_release,
+        create_contract_package,
+        create_contract_package_release,
+    )
+
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        create_contract_package(
+            session=session,
+            slug="copy",
+            display_name="Copy",
+            short_summary="Copy",
+            long_description="Copy",
+        )
+        release = create_contract_package_release(
+            session=session, package_slug="copy", semantic_version="1.0.0"
+        )
+        version = session.exec(select(ContractVersion)).one()
+        with pytest.raises(ValueError, match="owner"):
+            attach_contract_version_to_package_release(
+                session=session, release_id=release.id, contract_version_id=version.id
+            )
+
+
+def test_upgrade_hands_off_legacy_nft_without_rewriting_history(tmp_path, monkeypatch):
+    from alembic import command
+    from alembic.config import Config
+
+    from contracting_hub.config import get_settings
+    from contracting_hub.services.package_catalog import catalog, download
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    monkeypatch.setenv("REFLEX_DB_URL", url)
+    get_settings.cache_clear()
+    config = Config(str(get_settings().alembic_config_path))
+    command.upgrade(config, "head")
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    payload = json.loads(path.read_text())
+    payload["name"] = "xsc005"
+    payload["contracts"][0]["name"] = "con_xsc005_nft"
+    path.write_text(json.dumps(payload))
+    engine = sa.create_engine(url)
+    with Session(engine) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        old_hash = session.exec(select(ContractVersion)).one().source_hash_sha256
+    command.downgrade(config, "31b8d04af1d2")
+    command.upgrade(config, "head")
+    payload["name"] = "xian-nft"
+    payload["source"]["repo"] = "https://github.com/xian-technology/xian-nft"
+    payload["version"] = "0.3.0"
+    path.write_text(json.dumps(payload))
+    with Session(engine) as session:
+        assert not catalog(session)
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        assert session.exec(select(Contract)).one().owner_package_slug == "xian-nft"
+        assert len(catalog(session)) == 1
+        assert (
+            session.exec(select(ContractVersion).where(ContractVersion.semantic_version == "0.1.0"))
+            .one()
+            .source_hash_sha256
+            == old_hash
+        )
+        assert download(session, "xian-nft", "0.3.0")
+    get_settings.cache_clear()
+
+
+def test_archive_rechecks_hashes_and_missing_manifest(tmp_path):
+    from contracting_hub.models import ContractPackageRelease
+    from contracting_hub.services.package_catalog import download
+
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        release = session.exec(select(ContractPackageRelease)).one()
+        release.manifest_text = None
+        session.flush()
+        assert download(session, "staking", "0.1.0") is None
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        assert download(session, "staking", "0.1.0")
+        release.manifest_text += " "
+        session.flush()
+        assert download(session, "staking", "0.1.0") is None
+        session.rollback()
+        source = session.exec(select(ContractVersion)).one()
+        source.source_code += "# unexpected"
+        session.flush()
+        assert download(session, "staking", "0.1.0") is None

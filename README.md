@@ -1,11 +1,16 @@
-# xian-contracting-hub-web
+# Xian Hub
 
-`xian-contracting-hub-web` is the curated smart-contract hub for the Xian
-ecosystem. It is a Reflex-based web app where developers browse, search,
-inspect, rate, and open Xian contract source in the browser playground, and where admins curate the
-catalog. Contracts are stored as immutable append-only versions in a
-SQLite database; full-text search uses SQLite FTS5; linting uses the shared compiler integration. New catalog versions are linted
-with the fresh-chain `xian_vm_v2` profile and checked by its native IR validator.
+`xian-contracting-hub-web` is the package catalog for Xian. Search the
+homepage by product, purpose or included contract. Open a release to review
+deployment order, roles, optional contracts, platform requirements and hashes.
+**Contracts** opens the individual source search, version diffs, lint results,
+ratings and Playground links.
+
+The Reflex app stores immutable contract versions in SQLite. Package releases
+link to these versions and preserve the original manifest. A ZIP combines that
+manifest with the referenced sources on demand. Product applications, tests and
+bootstrap tools stay in the owner repositories. Imports use the shared linter
+and native IR validator for `xian_vm_v2`.
 
 ## Catalog Flow
 
@@ -33,12 +38,19 @@ uv run playwright install chromium
 cp .env.example .env
 
 # Database initialization and migration
-uv run reflex db init
-uv run reflex db migrate
+uv run alembic upgrade head
+
+# Optional local catalog from reviewed sibling checkouts
+uv run python -m contracting_hub.services.showcase ..
 
 # Dev server (defaults to http://localhost:3000)
 uv run reflex run
 ```
+
+The showcase publishes DEX, NFT, Stable Protocol, Nameservice, Staking and
+XSC-0001 in one transaction. It requires the corresponding sibling repositories.
+It updates editorial summaries and documentation links on repeat runs.
+Use the individual importer below to curate a different selection.
 
 To generate static frontend files (routing and backend configuration are
 required separately):
@@ -54,7 +66,7 @@ an HTTPS reverse proxy with WebSocket forwarding:
 uv run reflex run --env prod --single-port --frontend-port 8001 --backend-port 8001
 ```
 
-The app's production adapter serves declared dynamic contract, developer and
+The app's production adapter serves declared dynamic package, contract, developer and
 admin page documents with HTTP 200. It uses the existing page registry and
 canonical identifier rules; it does not rewrite response bodies or change
 authorization. Unknown routes/assets retain their error status, non-read methods
@@ -132,6 +144,11 @@ For a live hub, adding a contract should normally start in the owner repo:
   temporary review entries. A manually entered contract is not the canonical
   source unless it is later moved into an owner repo and imported from a pinned
   manifest.
+
+A contract name belongs to one package and repository. Publish later versions
+through that owner. The Hub rejects a second owner even if the source matches.
+An imported contract cannot be renamed, moved to a different source repository
+or given a manual version from the admin editor.
 
 The hub imports from those owners into SQLite as immutable release snapshots.
 For declared platform requirements, owner manifests can include

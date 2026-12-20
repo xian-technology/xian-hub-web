@@ -233,6 +233,8 @@ class ContractPackageRelease(TimestampedModel, table=True):
     release_notes: str | None = sqlmodel.Field(default=None, sa_column=sa.Column(sa.Text))
     published_at: datetime | None = sqlmodel.Field(default=None, index=True)
 
+    manifest_text: str | None = sqlmodel.Field(default=None, sa_column=sa.Column(sa.Text))
+
     package: ContractPackage = sqlmodel.Relationship(
         back_populates="releases",
         sa_relationship_kwargs={"foreign_keys": "[ContractPackageRelease.package_id]"},
@@ -270,6 +272,8 @@ class Contract(TimestampedModel, table=True):
         foreign_key="contract_versions.id",
         index=True,
     )
+
+    owner_package_slug: str | None = sqlmodel.Field(default=None, max_length=128)
 
     author: Optional[User] = sqlmodel.Relationship(
         back_populates="authored_contracts",

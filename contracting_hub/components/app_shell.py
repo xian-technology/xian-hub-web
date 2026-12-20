@@ -99,7 +99,7 @@ def _shell_navigation() -> rx.Component:
     return rx.el.nav(
         rx.flex(
             rx.link(
-                "Home",
+                "Packages",
                 href=HOME_ROUTE,
                 text_decoration="none",
                 color="var(--hub-color-text)",
@@ -108,7 +108,7 @@ def _shell_navigation() -> rx.Component:
                 class_name="hub-nav-link",
             ),
             rx.link(
-                "Browse",
+                "Contracts",
                 href=BROWSE_ROUTE,
                 text_decoration="none",
                 color="var(--hub-color-text)",
@@ -330,7 +330,7 @@ def _shell_footer() -> rx.Component:
                     color="var(--hub-color-text-muted)",
                 ),
                 rx.text(
-                    "Curated Xian smart contracts",
+                    "Xian products and smart contracts",
                     color="var(--hub-color-text-muted)",
                     font_size="0.82rem",
                 ),
