@@ -92,8 +92,8 @@ jobs:
       - name: Ruff format check
         run: uv run ruff format --check .
 
-      - name: Run unit tests
-        run: uv run pytest -q tests/unit
+      - name: Run unit and Hub API tests
+        run: uv run pytest -q tests/unit tests/integration/test_hub_api.py
 
       - name: Export Reflex app
         run: uv run reflex export --no-zip

@@ -119,7 +119,10 @@ def public_releases(
     )
     if not sources:
         versions = versions.load_only(
-            ContractVersion.id, ContractVersion.semantic_version, ContractVersion.source_hash_sha256
+            ContractVersion.id,
+            ContractVersion.status,
+            ContractVersion.semantic_version,
+            ContractVersion.source_hash_sha256,
         )
     private = (
         select(ContractPackageReleaseArtifact.id)

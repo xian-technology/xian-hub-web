@@ -1,5 +1,6 @@
 """Public package discovery, version-pinned navigation and source archives."""
 
+import json
 from io import BytesIO
 from typing import TypedDict
 from urllib.parse import urlencode
@@ -84,12 +85,18 @@ def _matches(release: Release, query: str, kind: str) -> bool:
     return query.strip().casefold() in text.casefold()
 
 
-def catalog(session: Session, query: str = "", kind: str = "") -> list[Card]:
+def matching_releases(session: Session, query: str = "", kind: str = "") -> list[Release]:
     latest = {}
     for release in public_releases(session):
         latest.setdefault(release.package_id, release)
-    cards = [_card(r) for r in latest.values() if _matches(r, query, kind)]
-    return sorted(cards, key=lambda card: (card["kind"] != "Product", card["title"].casefold()))
+    return sorted(
+        (r for r in latest.values() if _matches(r, query, kind)),
+        key=lambda r: (r.package.kind.value != "product", r.package.display_name.casefold()),
+    )
+
+
+def catalog(session: Session, query: str = "", kind: str = "") -> list[Card]:
+    return [_card(r) for r in matching_releases(session, query, kind)]
 
 
 def _dependency_label(dependency: dict) -> str:
@@ -99,18 +106,18 @@ def _dependency_label(dependency: dict) -> str:
     return f"{dependency['contract']}{protocol}{keeper}"
 
 
-def _requirements(artifact: Artifact) -> str:
+def platform_dependencies(artifact: Artifact) -> list[dict]:
     metadata = artifact.manifest_metadata.get("metadata")
     if not isinstance(metadata, dict):
-        return ""
+        return []
     dependencies = metadata.get("platform_dependencies")
     if not isinstance(dependencies, list):
-        return ""
-    return ", ".join(
-        _dependency_label(dep)
-        for dep in dependencies
-        if isinstance(dep, dict) and dep.get("contract")
-    )
+        return []
+    return [dep for dep in dependencies if isinstance(dep, dict) and dep.get("contract")]
+
+
+def ordered_artifacts(release: Release) -> list[Artifact]:
+    return sorted(release.artifacts, key=lambda a: (a.deploy_order, a.id))
 
 
 def _item(artifact: Artifact) -> Item:
@@ -124,17 +131,25 @@ def _item(artifact: Artifact) -> Item:
         order=str(artifact.deploy_order),
         digest=version.source_hash_sha256,
         chi=str(artifact.default_chi or ""),
-        requirements=_requirements(artifact),
+        requirements=", ".join(map(_dependency_label, platform_dependencies(artifact))),
     )
 
 
-def detail(session: Session, slug: str, version: str | None = None) -> Package | None:
+def select_release(
+    session: Session, slug: str, version: str | None
+) -> tuple[Release | None, list[Release]]:
+    """Resolve the requested version and its public history in publication order."""
     releases = public_releases(session, slug)
     selected = next((r for r in releases if version is None or r.semantic_version == version), None)
+    return selected, list(releases)
+
+
+def detail(session: Session, slug: str, version: str | None = None) -> Package | None:
+    selected, releases = select_release(session, slug, version)
     if selected is None:
         return None
     package = selected.package
-    artifacts = sorted(selected.artifacts, key=lambda a: (a.deploy_order, a.id))
+    artifacts = ordered_artifacts(selected)
     return Package(
         **_card(selected),
         items=[_item(a) for a in artifacts],
@@ -153,20 +168,41 @@ def detail(session: Session, slug: str, version: str | None = None) -> Package |
 def download(session: Session, slug: str, version: str) -> bytes | None:
     """Recheck visibility and content at click time, including old release URLs."""
     releases = public_releases(session, slug, version=version, sources=True)
-    release = next(iter(releases), None)
-    if release is None or not release.manifest_text:
+    return release_archive(releases[0]) if releases else None
+
+
+def verified_source(artifact: Artifact) -> str | None:
+    version = artifact.contract_version
+    digest = build_source_hash(version.source_code)
+    if digest != version.source_hash_sha256 or digest != artifact.source_hash_sha256:
+        return None
+    return version.source_code
+
+
+def release_archive(release: Release) -> bytes | None:
+    if not release.manifest_text:
         return None
     if build_source_hash(release.manifest_text) != release.manifest_hash_sha256:
+        return None
+    # The importer validated this exact manifest. Check that the stored links
+    # still describe all its members, even when two files have identical bytes.
+    manifest = json.loads(release.manifest_text)
+    expected = {
+        (item["name"].strip(), item["path"].strip(), item["sha256"].strip().lower())
+        for item in manifest["contracts"]
+    }
+    actual = {
+        (a.contract_version.contract.contract_name, a.source_path, a.source_hash_sha256)
+        for a in release.artifacts
+    }
+    if expected != actual:
         return None
     data = BytesIO()
     with ZipFile(data, "w", ZIP_DEFLATED) as archive:
         archive.writestr("contract-bundle.json", release.manifest_text)
         for artifact in release.artifacts:
-            source = artifact.contract_version.source_code
-            if (
-                not valid_source_path(artifact.source_path or "")
-                or build_source_hash(source) != artifact.source_hash_sha256
-            ):
+            source = verified_source(artifact)
+            if not valid_source_path(artifact.source_path or "") or source is None:
                 return None
             archive.writestr(artifact.source_path, source)
     return data.getvalue()

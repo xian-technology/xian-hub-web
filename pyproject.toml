@@ -17,6 +17,7 @@ dependencies = [
     "alembic==1.18.4",
     "xian-tech-linter>=0.5.1,<1",
     "xian-tech-py>=0.7.1,<1",
+    "fastapi>=0.168.3,<0.169",
 ]
 
 [project.urls]

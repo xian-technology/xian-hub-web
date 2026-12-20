@@ -89,3 +89,17 @@ class DynamicPageFallback:
             await send(message)
 
         await self.app(scope, receive, send_document)
+
+
+def with_catalog(app: ASGIApp, *, routes: Iterable[str]) -> ASGIApp:
+    """Resolve the API before the single-port frontend's catch-all static mount."""
+    from starlette.routing import Mount, Router
+
+    from contracting_hub.api import api
+
+    return Router(
+        routes=[
+            Mount("/api/v1", app=api),
+            Mount("/", app=DynamicPageFallback(app, routes=routes)),
+        ]
+    )

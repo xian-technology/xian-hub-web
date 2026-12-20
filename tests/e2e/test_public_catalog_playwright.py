@@ -134,3 +134,14 @@ def test_package_search_and_pinned_navigation(page: Page, live_server_url: str):
     expect(page.get_by_text("con_escrow", exact=True)).to_be_visible()
     page.goto(f"{live_server_url}/packages/payments?version=9.9.9")
     expect(page.get_by_text("Package release not found")).to_be_visible()
+
+
+def test_hub_api_shares_the_frontend_port(page: Page, live_server_url: str) -> None:
+    base = f"{live_server_url}/api/v1"
+    assert page.request.get(f"{base}/openapi.json").json()["servers"] == [{"url": "/api/v1"}]
+    pin = f"{base}/packages/payments/releases/3.0.0"
+    assert page.request.get(pin).json()["archive_available"] is False
+    assert page.request.get(pin + "/archive").status == 404
+    source = page.request.get(pin + "/contracts/con_escrow").json()
+    assert source["version"] == "2.0.0"
+    assert "settle_release_path" in source["source_code"]

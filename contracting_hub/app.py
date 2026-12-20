@@ -139,7 +139,7 @@ def _load_theme_config() -> tuple[object, object, object]:
 def _frontend_transformer(routes: tuple[str, ...]):
     """Load the production adapter after establishing imports for path execution."""
     hosting_module = importlib.import_module("contracting_hub.frontend_hosting")
-    return partial(hosting_module.DynamicPageFallback, routes=routes)
+    return partial(hosting_module.with_catalog, routes=routes)
 
 
 _load_data_layer()

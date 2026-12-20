@@ -73,9 +73,9 @@ jobs:
         working-directory: xian-hub-web
         run: uv run ruff format --check .
 
-      - name: Run unit tests
+      - name: Run unit and Hub API tests
         working-directory: xian-hub-web
-        run: uv run pytest -q tests/unit
+        run: uv run pytest -q tests/unit tests/integration/test_hub_api.py
 
       - name: Export Reflex app
         working-directory: xian-hub-web
