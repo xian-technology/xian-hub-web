@@ -12,10 +12,10 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout xian-contracting-hub-web
+      - name: Checkout xian-hub-web
         uses: actions/checkout@v7
         with:
-          path: xian-contracting-hub-web
+          path: xian-hub-web
 
       - name: Checkout xian-contracting
         uses: actions/checkout@v7
@@ -58,25 +58,25 @@ jobs:
           cargo audit --deny unsound --deny yanked
 
       - name: Audit locked Python dependencies
-        working-directory: xian-contracting-hub-web
+        working-directory: xian-hub-web
         run: uvx --from uv==0.13.10 uv audit --frozen
 
       - name: Sync dependencies
-        working-directory: xian-contracting-hub-web
+        working-directory: xian-hub-web
         run: uv sync --frozen --extra dev
 
       - name: Ruff lint
-        working-directory: xian-contracting-hub-web
+        working-directory: xian-hub-web
         run: uv run ruff check .
 
       - name: Ruff format check
-        working-directory: xian-contracting-hub-web
+        working-directory: xian-hub-web
         run: uv run ruff format --check .
 
       - name: Run unit tests
-        working-directory: xian-contracting-hub-web
+        working-directory: xian-hub-web
         run: uv run pytest -q tests/unit
 
       - name: Export Reflex app
-        working-directory: xian-contracting-hub-web
+        working-directory: xian-hub-web
         run: uv run reflex export --no-zip

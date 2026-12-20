@@ -1,6 +1,6 @@
 # Xian Hub
 
-`xian-contracting-hub-web` is the package catalog for Xian. Search the
+`xian-hub-web` is the package catalog for Xian. Search the
 homepage by product, purpose or included contract. Open a release to review
 deployment order, roles, optional contracts, platform requirements and hashes.
 **Contracts** opens the individual source search, version diffs, lint results,

@@ -13,6 +13,7 @@ __pycache__/
 .reflex/
 dist/
 build/
+*.egg-info/
 playwright-report/
 test-results/
 .ralph/
