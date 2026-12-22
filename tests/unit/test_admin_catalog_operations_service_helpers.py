@@ -99,7 +99,7 @@ def test_error_payload_empty_snapshot_and_safe_loader_fallback(monkeypatch) -> N
     )
 
     snapshot = build_empty_admin_catalog_operations_snapshot()
-    safe_snapshot = load_admin_catalog_operations_snapshot_safe()
+    safe_snapshot = load_admin_catalog_operations_snapshot_safe(session_token="t")
 
     assert error.as_payload() == {
         "code": "invalid_category_name",

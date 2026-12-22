@@ -229,7 +229,9 @@ class AdminContractEditorState(rx.State):
             return
 
         try:
-            snapshot = load_admin_contract_editor_snapshot_safe(contract_slug=requested_slug)
+            snapshot = load_admin_contract_editor_snapshot_safe(
+                session_token=self.auth_session_token, contract_slug=requested_slug
+            )
         except AdminContractEditorServiceError as error:
             self.load_error_message = str(error)
             self._apply_snapshot(
@@ -404,7 +406,8 @@ class AdminContractEditorState(rx.State):
 
     def _reload_snapshot(self, contract_slug: str | None = None) -> None:
         snapshot = load_admin_contract_editor_snapshot_safe(
-            contract_slug=contract_slug or self.editing_contract_slug or None
+            session_token=self.auth_session_token,
+            contract_slug=contract_slug or self.editing_contract_slug or None,
         )
         self._apply_snapshot(snapshot)
 

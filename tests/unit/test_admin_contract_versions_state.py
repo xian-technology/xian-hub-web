@@ -194,7 +194,9 @@ def test_admin_contract_versions_state_load_page_applies_snapshot_and_auth_shell
         lambda self: _build_admin_user(),
     )
 
-    def fake_load_snapshot(*, contract_slug: str | None) -> AdminContractVersionManagerSnapshot:
+    def fake_load_snapshot(
+        *, session_token: str | None, contract_slug: str | None
+    ) -> AdminContractVersionManagerSnapshot:
         requested_slugs.append(contract_slug)
         return _build_snapshot()
 
@@ -623,7 +625,9 @@ def test_admin_contract_versions_state_submit_version_saves_publishes_and_handle
         create_calls.append(kwargs)
         return SimpleNamespace(semantic_version=kwargs["semantic_version"])
 
-    def fake_reload_snapshot(*, contract_slug: str | None) -> AdminContractVersionManagerSnapshot:
+    def fake_reload_snapshot(
+        *, session_token: str | None, contract_slug: str | None
+    ) -> AdminContractVersionManagerSnapshot:
         reload_slugs.append(contract_slug)
         return _build_snapshot()
 

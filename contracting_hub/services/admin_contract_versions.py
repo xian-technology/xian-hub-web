@@ -213,11 +213,13 @@ def load_admin_contract_version_manager_snapshot(
 
 def load_admin_contract_version_manager_snapshot_safe(
     *,
+    session_token: str | None,
     contract_slug: str | None = None,
 ) -> AdminContractVersionManagerSnapshot:
     """Load the version manager while tolerating a missing or unmigrated database."""
     try:
         with session_scope() as session:
+            require_admin_user(session=session, session_token=session_token)
             return load_admin_contract_version_manager_snapshot(
                 session=session,
                 contract_slug=str(contract_slug or "").strip().lower(),

@@ -258,6 +258,7 @@ def load_admin_contract_index_snapshot(
 
 def load_admin_contract_index_snapshot_safe(
     *,
+    session_token: str | None,
     query: str | None = None,
     status_filter: AdminContractStatusFilter | PublicationStatus | str | None = None,
     featured_filter: AdminContractFeaturedFilter | str | None = None,
@@ -265,6 +266,7 @@ def load_admin_contract_index_snapshot_safe(
     """Load the admin index while tolerating a missing or unmigrated database."""
     try:
         with session_scope() as session:
+            require_admin_user(session=session, session_token=session_token)
             return load_admin_contract_index_snapshot(
                 session=session,
                 query=query,

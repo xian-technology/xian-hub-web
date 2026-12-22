@@ -151,10 +151,13 @@ def load_admin_catalog_operations_snapshot(*, session: Session) -> AdminCatalogO
     )
 
 
-def load_admin_catalog_operations_snapshot_safe() -> AdminCatalogOperationsSnapshot:
+def load_admin_catalog_operations_snapshot_safe(
+    *, session_token: str | None
+) -> AdminCatalogOperationsSnapshot:
     """Load admin operations data while tolerating an unmigrated database."""
     try:
         with session_scope() as session:
+            require_admin_user(session=session, session_token=session_token)
             return load_admin_catalog_operations_snapshot(session=session)
     except sa.exc.OperationalError, sa.exc.ProgrammingError:
         return build_empty_admin_catalog_operations_snapshot()

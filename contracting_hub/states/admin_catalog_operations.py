@@ -199,7 +199,9 @@ class AdminCatalogOperationsState(rx.State):
             return
 
         try:
-            snapshot = load_admin_catalog_operations_snapshot_safe()
+            snapshot = load_admin_catalog_operations_snapshot_safe(
+                session_token=self.auth_session_token
+            )
         except Exception as error:
             snapshot = build_empty_admin_catalog_operations_snapshot()
             self._apply_snapshot(snapshot)
@@ -355,7 +357,9 @@ class AdminCatalogOperationsState(rx.State):
         self._reload_snapshot()
 
     def _reload_snapshot(self) -> None:
-        self._apply_snapshot(load_admin_catalog_operations_snapshot_safe())
+        self._apply_snapshot(
+            load_admin_catalog_operations_snapshot_safe(session_token=self.auth_session_token)
+        )
 
     def _apply_snapshot(self, snapshot: AdminCatalogOperationsSnapshot) -> None:
         self.category_count_label = _category_count_label(len(snapshot.categories))

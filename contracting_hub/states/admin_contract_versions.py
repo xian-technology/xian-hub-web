@@ -335,7 +335,7 @@ class AdminContractVersionManagerState(rx.State):
 
         try:
             snapshot = load_admin_contract_version_manager_snapshot_safe(
-                contract_slug=requested_slug or None
+                session_token=self.auth_session_token, contract_slug=requested_slug or None
             )
         except AdminContractVersionManagerServiceError as error:
             self.load_error_message = str(error)
@@ -456,7 +456,7 @@ class AdminContractVersionManagerState(rx.State):
 
     def _reload_snapshot(self) -> None:
         snapshot = load_admin_contract_version_manager_snapshot_safe(
-            contract_slug=self.contract_slug or None
+            session_token=self.auth_session_token, contract_slug=self.contract_slug or None
         )
         self._apply_snapshot(snapshot)
 

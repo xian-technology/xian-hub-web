@@ -254,11 +254,13 @@ def load_admin_contract_editor_snapshot(
 
 def load_admin_contract_editor_snapshot_safe(
     *,
+    session_token: str | None,
     contract_slug: str | None = None,
 ) -> AdminContractEditorSnapshot:
     """Load the editor snapshot while tolerating a missing or unmigrated database."""
     try:
         with session_scope() as session:
+            require_admin_user(session=session, session_token=session_token)
             return load_admin_contract_editor_snapshot(
                 session=session,
                 contract_slug=contract_slug,

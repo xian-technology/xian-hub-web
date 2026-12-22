@@ -158,6 +158,7 @@ class AdminContractsState(rx.State):
 
         try:
             snapshot = load_admin_contract_index_snapshot_safe(
+                session_token=self.auth_session_token,
                 query=params.get("query"),
                 status_filter=params.get("status"),
                 featured_filter=params.get("featured"),
@@ -256,6 +257,7 @@ class AdminContractsState(rx.State):
 
     def _reload_snapshot(self) -> None:
         snapshot = load_admin_contract_index_snapshot_safe(
+            session_token=self.auth_session_token,
             query=self.query,
             status_filter=self.selected_status_filter,
             featured_filter=self.selected_featured_filter,

@@ -248,7 +248,7 @@ def test_numeric_and_integrity_helpers_raise_structured_errors(monkeypatch) -> N
 
     monkeypatch.setattr(admin_contract_editor_module, "session_scope", failing_session_scope)
 
-    snapshot = load_admin_contract_editor_snapshot_safe(contract_slug="escrow")
+    snapshot = load_admin_contract_editor_snapshot_safe(session_token="t", contract_slug="escrow")
 
     assert snapshot.mode is AdminContractEditorMode.EDIT
     assert snapshot.slug == "escrow"

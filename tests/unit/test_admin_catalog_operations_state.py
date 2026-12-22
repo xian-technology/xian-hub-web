@@ -107,7 +107,7 @@ def test_admin_catalog_operations_state_load_page_applies_snapshot_and_auth_shel
     monkeypatch.setattr(
         admin_catalog_operations_state_module,
         "load_admin_catalog_operations_snapshot_safe",
-        lambda: _build_snapshot(),
+        lambda **_: _build_snapshot(),
     )
 
     state.load_page()
@@ -197,7 +197,7 @@ def test_admin_catalog_operations_state_submit_form_handles_create_update_and_er
     monkeypatch.setattr(
         admin_catalog_operations_state_module,
         "load_admin_catalog_operations_snapshot_safe",
-        lambda: _build_snapshot(),
+        lambda **_: _build_snapshot(),
     )
 
     def fake_create_admin_category(
@@ -348,7 +348,7 @@ def test_admin_catalog_operations_state_delete_toggle_sync_and_logout(monkeypatc
     monkeypatch.setattr(
         admin_catalog_operations_state_module,
         "load_admin_catalog_operations_snapshot_safe",
-        lambda: _build_snapshot(),
+        lambda **_: _build_snapshot(),
     )
     monkeypatch.setattr(
         admin_catalog_operations_state_module,
