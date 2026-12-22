@@ -274,7 +274,7 @@ wheels = [
 
 [[package]]
 name = "contracting-hub"
-version = "0.3.4"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -1471,7 +1471,7 @@ wheels = [
 
 [[package]]
 name = "xian-tech-accounts"
-version = "0.2.1"
+version = "0.2.3"
 source = { editable = "../xian-contracting/packages/xian-accounts" }
 dependencies = [
     { name = "pynacl" },
@@ -1486,7 +1486,7 @@ provides-extras = ["hybrid"]
 
 [[package]]
 name = "xian-tech-linter"
-version = "0.5.1"
+version = "0.6.0"
 source = { editable = "../xian-linter" }
 dependencies = [
     { name = "pydantic" },
@@ -1504,7 +1504,7 @@ dev = [
 
 [[package]]
 name = "xian-tech-py"
-version = "0.7.1"
+version = "0.8.0"
 source = { editable = "../xian-py" }
 dependencies = [
     { name = "aiohttp" },
@@ -1539,7 +1539,7 @@ dev = [
 
 [[package]]
 name = "xian-tech-runtime-types"
-version = "0.1.7"
+version = "0.1.8"
 source = { editable = "../xian-contracting/packages/xian-runtime-types" }
 
 [[package]]

@@ -243,8 +243,8 @@ managed database operations than a single-server SQLite deployment provides.
 | ORM              | SQLModel              | 0.0.x              |
 | Database         | SQLite (FTS5)         | 3.52+              |
 | Migrations       | Alembic               | 1.18+              |
-| Contract linting | `xian-tech-linter`    | >=0.5.1,<1         |
-| Xian SDK         | `xian-tech-py`        | >=0.7.1,<1         |
+| Contract linting | `xian-tech-linter`    | >=0.6.0,<1         |
+| Xian SDK         | `xian-tech-py`        | >=0.8.0,<1         |
 | Tests            | `pytest`, Playwright  | 9.x / 1.58+        |
 | Lint / format    | Ruff                  | 0.15+              |
 
