@@ -145,8 +145,7 @@ class ProfileSettingsState(rx.State):
         self.load_error_message = ""
         self._clear_profile_feedback()
         self._clear_avatar_feedback()
-        self._apply_user_snapshot(self._resolve_user_from_cookie())
-        if self.current_user_id is None:
+        if self._refresh_current_user_id() is None:
             self.load_error_message = "Authentication is required to manage profile settings."
             self.load_state = "error"
             return None
@@ -207,7 +206,7 @@ class ProfileSettingsState(rx.State):
     def submit_profile(self, form_data: dict[str, Any]) -> None:
         """Persist the editable public profile fields for the current user."""
         self._clear_profile_feedback()
-        user_id = self.current_user_id
+        user_id = self._refresh_current_user_id()
         if user_id is None:
             self.profile_form_error = "Authentication is required to update your profile."
             return
@@ -237,7 +236,7 @@ class ProfileSettingsState(rx.State):
     def upload_avatar(self, files: list[rx.UploadFile]) -> rx.event.EventSpec:
         """Replace the current avatar image using the first uploaded file."""
         self._clear_avatar_feedback()
-        user_id = self.current_user_id
+        user_id = self._refresh_current_user_id()
         if user_id is None:
             self.avatar_error_message = "Authentication is required to update your avatar."
             return rx.clear_selected_files(PROFILE_AVATAR_UPLOAD_ID)
@@ -272,7 +271,7 @@ class ProfileSettingsState(rx.State):
     def remove_avatar(self) -> None:
         """Remove the currently stored avatar file."""
         self._clear_avatar_feedback()
-        user_id = self.current_user_id
+        user_id = self._refresh_current_user_id()
         if user_id is None:
             self.avatar_error_message = "Authentication is required to remove your avatar."
             return
@@ -299,6 +298,11 @@ class ProfileSettingsState(rx.State):
         with session_scope() as session:
             snapshot = load_private_profile_settings_snapshot(session=session, user_id=user_id)
         self._apply_snapshot(snapshot)
+
+    def _refresh_current_user_id(self) -> int | None:
+        """The session can end in another tab while this page stays open."""
+        self._apply_user_snapshot(self._resolve_user_from_cookie())
+        return self.current_user_id
 
     def _resolve_user_from_cookie(self) -> User | None:
         with session_scope() as session:

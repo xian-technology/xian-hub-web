@@ -47,6 +47,12 @@ def _build_state(path: str) -> ProfileSettingsState:
     return state
 
 
+def _sign_in(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        ProfileSettingsState, "_resolve_user_from_cookie", lambda self: _build_user()
+    )
+
+
 @contextmanager
 def _fake_session_scope():
     yield object()
@@ -95,11 +101,7 @@ def test_load_page_populates_authenticated_profile_snapshot(monkeypatch) -> None
         "contracting_hub.states.profile_settings.session_scope",
         _fake_session_scope,
     )
-    monkeypatch.setattr(
-        ProfileSettingsState,
-        "_resolve_user_from_cookie",
-        lambda self: _build_user(),
-    )
+    _sign_in(monkeypatch)
     monkeypatch.setattr(
         "contracting_hub.states.profile_settings.load_private_profile_settings_snapshot",
         lambda **_kwargs: _build_snapshot(),
@@ -114,7 +116,7 @@ def test_load_page_populates_authenticated_profile_snapshot(monkeypatch) -> None
 
 def test_submit_profile_updates_current_identity_after_success(monkeypatch) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
-    state._apply_user_snapshot(_build_user())
+    _sign_in(monkeypatch)
 
     def _fake_update_profile(*, session, user_id: int, username: str, **_kwargs) -> None:
         assert session is not None
@@ -152,7 +154,7 @@ def test_submit_profile_updates_current_identity_after_success(monkeypatch) -> N
 
 def test_submit_profile_maps_username_errors(monkeypatch) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
-    state._apply_user_snapshot(_build_user())
+    _sign_in(monkeypatch)
 
     def _fake_update_profile(**_kwargs) -> None:
         raise ProfileServiceError(
@@ -178,7 +180,7 @@ def test_submit_profile_maps_username_errors(monkeypatch) -> None:
 
 def test_upload_avatar_updates_state_and_returns_clear_selected_files(monkeypatch) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
-    state._apply_user_snapshot(_build_user())
+    _sign_in(monkeypatch)
 
     captured: dict[str, object] = {}
 
@@ -263,7 +265,7 @@ def test_profile_submission_displays_validation_error_at_its_field(
     monkeypatch, field, state_field
 ) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
-    state._apply_user_snapshot(_build_user())
+    _sign_in(monkeypatch)
 
     def reject_profile(**_kwargs):
         raise ProfileServiceError(
@@ -327,7 +329,7 @@ def test_avatar_placeholder_uses_current_profile_identity(
 
 def test_avatar_removal_refreshes_profile_and_reports_success(monkeypatch) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
-    state._apply_user_snapshot(_build_user())
+    _sign_in(monkeypatch)
     state.avatar_storage_key = "avatars/alice.png"
     deleted = []
     monkeypatch.setattr(
@@ -357,10 +359,12 @@ def test_avatar_removal_refreshes_profile_and_reports_success(monkeypatch) -> No
         (True, "No avatar is currently stored."),
     ],
 )
-def test_avatar_removal_requires_account_and_existing_avatar(authenticated, message) -> None:
+def test_avatar_removal_requires_account_and_existing_avatar(
+    monkeypatch, authenticated, message
+) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
     if authenticated:
-        state._apply_user_snapshot(_build_user())
+        _sign_in(monkeypatch)
 
     state.remove_avatar()
 
@@ -375,10 +379,10 @@ def test_avatar_removal_requires_account_and_existing_avatar(authenticated, mess
         (True, "Choose an avatar image to upload."),
     ],
 )
-def test_avatar_upload_requires_account_and_file(authenticated, message) -> None:
+def test_avatar_upload_requires_account_and_file(monkeypatch, authenticated, message) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
     if authenticated:
-        state._apply_user_snapshot(_build_user())
+        _sign_in(monkeypatch)
 
     event = state.upload_avatar([])
 
