@@ -22,6 +22,7 @@ from contracting_hub.services.admin_contract_relations import (
 )
 from contracting_hub.services.auth import AuthServiceError, logout_user, resolve_current_user
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME
+from contracting_hub.states.status_badges import publication_status_color_scheme
 from contracting_hub.utils.meta import HOME_ROUTE
 
 _SETTINGS = get_settings()
@@ -373,7 +374,9 @@ class AdminContractRelationManagerState(rx.State):
         self.contract_display_name = snapshot.display_name
         self.contract_name = snapshot.contract_name
         self.contract_status_label = snapshot.contract_status.value.title()
-        self.contract_status_color_scheme = _status_color_scheme(snapshot.contract_status.value)
+        self.contract_status_color_scheme = publication_status_color_scheme(
+            snapshot.contract_status
+        )
         self.latest_public_version_label = snapshot.latest_public_version or "No public version yet"
         self.public_detail_href = snapshot.public_detail_href or ""
         self.metadata_edit_href = snapshot.edit_href
@@ -431,7 +434,7 @@ def _serialize_target_option(
         "display_name": option.display_name,
         "contract_name": option.contract_name,
         "status_label": option.status.value.title(),
-        "status_color_scheme": _status_color_scheme(option.status.value),
+        "status_color_scheme": publication_status_color_scheme(option.status),
     }
 
 
@@ -446,21 +449,13 @@ def _serialize_relation_row(entry: AdminContractRelationEntry) -> AdminContractR
         "counterpart_display_name": entry.counterpart_display_name,
         "counterpart_contract_name": entry.counterpart_contract_name,
         "counterpart_status_label": entry.counterpart_status.value.title(),
-        "counterpart_status_color_scheme": _status_color_scheme(entry.counterpart_status.value),
+        "counterpart_status_color_scheme": publication_status_color_scheme(
+            entry.counterpart_status
+        ),
         "public_detail_href": entry.public_detail_href or "",
         "has_public_detail": entry.public_detail_href is not None,
         "relation_manager_href": entry.relation_manager_href,
     }
-
-
-def _status_color_scheme(status_value: str) -> str:
-    if status_value == "published":
-        return "green"
-    if status_value == "deprecated":
-        return "amber"
-    if status_value == "archived":
-        return "gray"
-    return "bronze"
 
 
 __all__ = ["AdminContractRelationManagerState"]

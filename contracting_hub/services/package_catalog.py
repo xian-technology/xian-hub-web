@@ -23,14 +23,14 @@ class Card(TypedDict):
     href: str
     version: str
     count: str
+    contracts: list[str]
 
 
 class Item(TypedDict):
     name: str
     role: str
-    deployment: str
+    optional: bool
     href: str
-    order: str
     digest: str
     chi: str
     requirements: str
@@ -39,6 +39,7 @@ class Item(TypedDict):
 class Version(TypedDict):
     label: str
     href: str
+    selected: bool
 
 
 class Package(Card):
@@ -65,6 +66,7 @@ def _card(release: Release) -> Card:
         href=release_path(package.slug, release.semantic_version),
         version=release.semantic_version,
         count="1 contract" if count == 1 else f"{count} contracts",
+        contracts=[a.contract_version.contract.contract_name for a in ordered_artifacts(release)],
     )
 
 
@@ -126,11 +128,10 @@ def _item(artifact: Artifact) -> Item:
     return Item(
         name=contract.contract_name,
         role=(artifact.role or "contract").replace("_", " ").capitalize(),
-        deployment="Default" if artifact.deploy_default else "Optional",
+        optional=not artifact.deploy_default,
         href=build_contract_detail_path(contract.slug, semantic_version=version.semantic_version),
-        order=str(artifact.deploy_order),
         digest=version.source_hash_sha256,
-        chi=str(artifact.default_chi or ""),
+        chi=f"{artifact.default_chi:,}" if artifact.default_chi else "",
         requirements=", ".join(map(_dependency_label, platform_dependencies(artifact))),
     )
 
@@ -154,7 +155,11 @@ def detail(session: Session, slug: str, version: str | None = None) -> Package |
         **_card(selected),
         items=[_item(a) for a in artifacts],
         versions=[
-            Version(label=r.semantic_version, href=release_path(slug, r.semantic_version))
+            Version(
+                label=r.semantic_version,
+                href=release_path(slug, r.semantic_version),
+                selected=r is selected,
+            )
             for r in releases
         ],
         repository=selected.source_repository_url or package.source_repository_url or "",

@@ -92,9 +92,10 @@ def test_admins_can_create_publish_archive_and_manage_relations(
         _url_pattern(live_server_url, f"/admin/contracts/{CONTRACT_SLUG}/edit")
     )
     expect(editor_form.locator('input[name="display_name"]')).to_have_value(DISPLAY_NAME)
-    expect(page.get_by_role("button", name="Manage relations")).to_be_visible()
+    workspace = page.get_by_role("navigation", name="Contract workspace")
+    expect(workspace.get_by_role("link", name="Relations")).to_be_visible()
 
-    page.get_by_role("button", name="Manage relations").click()
+    workspace.get_by_role("link", name="Relations").click()
 
     relation_form = page.locator('[data-testid="admin-contract-relation-form"]')
     outgoing_relations = page.locator('[data-testid="admin-contract-relation-outgoing"]')
@@ -135,7 +136,10 @@ def test_admins_can_create_publish_archive_and_manage_relations(
     expect(draft_row).to_contain_text(
         "Draft-only shell. Safe to delete if the entry is no longer needed."
     )
-    expect(draft_row.get_by_role("button", name="Publish")).to_be_disabled()
+    expect(draft_row.get_by_role("button", name="Publish")).to_have_count(0)
+    draft_row.get_by_role("button", name="Delete").click()
+    page.get_by_role("alertdialog").get_by_role("button", name="Keep it").click()
+    expect(draft_row).to_have_count(1)
 
     expect(vault_row).to_have_count(1)
     vault_node = vault_row.element_handle()

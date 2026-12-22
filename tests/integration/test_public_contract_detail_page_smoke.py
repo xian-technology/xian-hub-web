@@ -62,5 +62,5 @@ def test_contract_detail_page_renders_the_shared_shell_and_loading_state() -> No
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"app-shell"' in rendered["props"]
     assert any('"data-testid":"contract-detail-page"' in prop for prop in rendered_props)
-    assert "Loading contract details..." in rendered_text
+    assert "Loading contract" in rendered_text
     assert "Contracts" in rendered_text

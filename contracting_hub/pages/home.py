@@ -1,226 +1,151 @@
-"""Public landing page for the smart contract hub."""
+"""Public landing page: find a package, or jump to a contract."""
 
 from __future__ import annotations
 
 import reflex as rx
 
-from contracting_hub.components import (
-    ContractCardMetric,
-    app_shell,
-    contract_card,
-    contract_metadata_badge,
-    contract_rating_summary,
-    page_section,
-)
-from contracting_hub.pages.packages import catalog_section
-from contracting_hub.services.homepage import (
-    HomePageContractSummary,
-    load_public_home_page_snapshot_safe,
-)
+from contracting_hub.components import app_shell
+from contracting_hub.components.primitives import seal
+from contracting_hub.pages.packages import catalog_results, catalog_search
 from contracting_hub.states import AuthState
+from contracting_hub.states.home import HomeState, Shelf, ShelfRow
 from contracting_hub.states.packages import PackageState
-from contracting_hub.utils import build_contract_rating_display, format_contract_calendar_date
 from contracting_hub.utils.meta import (
-    APP_NAME,
-    HOME_BADGE_TEXT,
+    API_DOCS_ROUTE,
+    BROWSE_ROUTE,
     HOME_ROUTE,
     HOME_TAGLINE,
-    build_contract_detail_path,
+    HOME_TITLE,
 )
 
 ROUTE = HOME_ROUTE
-ON_LOAD = [AuthState.sync_auth_state, PackageState.load_catalog]
+ON_LOAD = [AuthState.sync_auth_state, PackageState.load_catalog, HomeState.load_shelves]
+
+API_ENDPOINTS = (
+    ("/api/v1/packages?query=con_pairs", "Find the packages that include a contract"),
+    ("/api/v1/packages/xian-dex", "Read a release with its deployment plan and hashes"),
+    ("/api/v1/packages/xian-dex/releases/{version}/archive", "Download the pinned sources"),
+)
 
 
-def _resolve_contract_context(summary: HomePageContractSummary, section_key: str) -> str:
-    """Return the section-specific context line rendered in each summary card."""
-    if section_key == "featured" and summary.published_at is not None:
-        return f"Published {format_contract_calendar_date(summary.published_at)}"
-    return f"Updated {format_contract_calendar_date(summary.updated_at)}"
-
-
-def _contract_summary_card(
-    summary: HomePageContractSummary,
-    *,
-    section_key: str,
-) -> rx.Component:
-    """Render one home-page contract card."""
-    tag_preview = summary.tag_names[:3]
-    status_label = summary.status.value.replace("_", " ").title()
-    rating_display = build_contract_rating_display(
-        average_rating=summary.average_rating,
-        rating_count=summary.rating_count,
-    )
-    return contract_card(
-        badges=rx.flex(
-            contract_metadata_badge(
-                summary.primary_category_name or "Uncategorized",
-                tone="category",
-            ),
-            contract_metadata_badge(
-                status_label,
-                tone="success" if summary.status.value == "published" else "warning",
-            ),
-            *([contract_metadata_badge("Featured", tone="featured")] if summary.featured else []),
-            wrap="wrap",
-            gap="var(--hub-space-2)",
-        ),
-        context_label=_resolve_contract_context(summary, section_key),
-        display_name=summary.display_name,
-        contract_name=summary.contract_name,
-        short_summary=summary.short_summary,
-        metrics=(
-            ContractCardMetric("Version", summary.semantic_version or "No published version"),
-            ContractCardMetric("Stars", str(summary.star_count)),
-            ContractCardMetric(
-                "Rating",
-                contract_rating_summary(
-                    headline=rating_display.headline,
-                    detail=rating_display.detail,
-                    empty=rating_display.empty,
+def _release_picture() -> rx.Component:
+    """Deal out the first package's contracts in the order they deploy."""
+    package = PackageState.spotlight
+    return rx.link(
+        rx.el.ol(
+            rx.foreach(
+                package["contracts"].to(list[str])[:4],
+                lambda name, index: rx.el.li(
+                    rx.el.span(index + 1), rx.el.span(name), style={"--i": index}
                 ),
             ),
         ),
-        author_name=summary.author_name or "Curated entry",
-        tags=rx.flex(
-            *[contract_metadata_badge(tag, tone="neutral") for tag in tag_preview],
-            wrap="wrap",
-            gap="var(--hub-space-2)",
+        rx.el.div(
+            rx.el.strong(package["title"]),
+            rx.el.p(package["summary"]),
+            rx.el.span(
+                "Open release ",
+                package["version"],
+                rx.icon("arrow-right", size=17),
+                class_name="hub-more",
+            ),
+            class_name="hub-release-front",
         ),
-        metric_columns=rx.breakpoints(initial="1", sm="2"),
-        href=build_contract_detail_path(summary.slug),
+        seal(),
+        href=package["href"].to(str),
+        class_name="hub-release",
     )
 
 
-def _empty_section_copy(title: str, body: str) -> rx.Component:
-    """Render the default empty state used by homepage sections."""
-    return rx.box(
-        rx.vstack(
-            rx.heading(
-                title,
-                size="3",
-                font_family="var(--hub-font-display)",
-                color="var(--hub-color-text)",
-            ),
-            rx.text(
-                body,
-                color="var(--hub-color-text-muted)",
-            ),
-            align="start",
-            gap="var(--hub-space-2)",
+def _hero() -> rx.Component:
+    return rx.el.section(
+        rx.el.div(
+            rx.el.h1(HOME_TITLE),
+            rx.el.p(HOME_TAGLINE, class_name="hub-lead"),
+            catalog_search(),
         ),
-        width="100%",
-        padding="var(--hub-space-5)",
-        border="1px dashed var(--hub-color-line)",
-        border_radius="var(--hub-radius-md)",
-        background="rgba(255, 250, 242, 0.65)",
+        rx.cond(PackageState.spotlight, _release_picture()),
+        class_name="hub-hero",
     )
 
 
-def _home_section(
-    title: str,
-    eyebrow: str,
-    description: str,
-    summaries: tuple[HomePageContractSummary, ...],
-    *,
-    section_key: str,
-    test_id: str,
-    empty_title: str,
-    empty_body: str,
-) -> rx.Component:
-    """Render one section of homepage contract summaries."""
-    content = (
-        rx.vstack(
-            *[_contract_summary_card(summary, section_key=section_key) for summary in summaries],
-            width="100%",
-            gap="var(--hub-space-4)",
-        )
-        if summaries
-        else _empty_section_copy(empty_title, empty_body)
+def _shelf_row(row: ShelfRow) -> rx.Component:
+    return rx.link(
+        rx.el.b(row["name"]),
+        rx.el.span(row["note"]),
+        rx.el.code(row["contract"], class_name="hub-mono hub-muted"),
+        href=row["href"],
+        class_name="hub-shelf-row",
     )
 
-    return page_section(
-        rx.vstack(
-            rx.vstack(
-                rx.badge(
-                    eyebrow,
-                    radius="full",
-                    variant="soft",
-                    color_scheme="bronze",
-                    width="fit-content",
-                ),
-                rx.heading(
-                    title,
-                    size="6",
-                    font_family="var(--hub-font-display)",
-                    letter_spacing="-0.05em",
-                    color="var(--hub-color-text)",
-                ),
-                rx.text(
-                    description,
-                    color="var(--hub-color-text-muted)",
-                    max_width="34rem",
-                ),
-                align="start",
-                gap="var(--hub-space-3)",
-                width="100%",
+
+def _shelf(shelf: Shelf) -> rx.Component:
+    return rx.el.div(
+        rx.el.h3(shelf["title"], class_name="hub-subtitle", style={"marginBottom": ".8rem"}),
+        rx.foreach(shelf["rows"].to(list[ShelfRow]), _shelf_row),
+    )
+
+
+def _contract_shelves() -> rx.Component:
+    return rx.el.section(
+        rx.el.div(
+            rx.el.h2("Contracts", class_name="hub-title"),
+            rx.link(
+                "Browse all contracts",
+                rx.icon("arrow-right", size=16),
+                href=BROWSE_ROUTE,
+                class_name="hub-more",
             ),
-            content,
-            align="start",
-            gap="var(--hub-space-5)",
-            width="100%",
+            class_name="hub-toolbar",
         ),
-        custom_attrs={"data-testid": test_id},
+        rx.el.div(rx.foreach(HomeState.shelves, _shelf), class_name="hub-shelves"),
+        class_name="hub-stack",
+        style={"--hub-gap": "1.5rem", "marginTop": "1.5rem"},
+        custom_attrs={"data-testid": "home-contracts"},
+    )
+
+
+def _api_panel() -> rx.Component:
+    return rx.el.section(
+        rx.el.div(
+            rx.el.h2("Use the catalog from your own tools", class_name="hub-title"),
+            rx.el.p("The same releases, sources and hashes as JSON. No account or node needed."),
+            rx.el.a(
+                "Open the API reference",
+                rx.icon("arrow-right", size=16),
+                href=API_DOCS_ROUTE,
+                class_name="hub-more",
+            ),
+        ),
+        rx.el.ul(
+            *[
+                rx.el.li(rx.el.code(path, class_name="hub-mono"), rx.el.span(purpose))
+                for path, purpose in API_ENDPOINTS
+            ],
+        ),
+        class_name="hub-api",
+        style={"marginTop": "1.5rem"},
     )
 
 
 def index() -> rx.Component:
-    """Render the public homepage with the core discovery sections."""
-    snapshot = load_public_home_page_snapshot_safe()
+    """Render the homepage; a search puts its results first."""
     return app_shell(
-        catalog_section(),
-        rx.heading("Contract activity", size="6"),
-        rx.grid(
-            _home_section(
-                "Featured Contracts",
-                "Editorial Picks",
-                "Curated contracts the hub wants every Xian developer to notice first.",
-                snapshot.featured_contracts,
-                section_key="featured",
-                test_id="home-section-featured",
-                empty_title="No featured contracts yet",
-                empty_body=(
-                    "Promote published contracts from the admin workspace to fill this shelf."
+        rx.el.div(
+            rx.cond(
+                PackageState.is_filtered,
+                rx.el.section(
+                    rx.el.h1("Packages", class_name="hub-page-title"),
+                    catalog_search(),
+                    class_name="hub-stack",
+                    style={"--hub-gap": "1.25rem", "marginBottom": "2rem"},
                 ),
+                _hero(),
             ),
-            _home_section(
-                "Trending Now",
-                "Public Momentum",
-                ("Sorted by aggregate stars and ratings across published contracts."),
-                snapshot.trending_contracts,
-                section_key="trending",
-                test_id="home-section-trending",
-                empty_title="No trending contracts yet",
-                empty_body="Published contracts will appear here once the hub records engagement.",
-            ),
-            _home_section(
-                "Recently Updated",
-                "Fresh Releases",
-                (
-                    "The latest published or deprecated contracts to receive new "
-                    "source, metadata, or release updates."
-                ),
-                snapshot.recently_updated_contracts,
-                section_key="recently_updated",
-                test_id="home-section-updated",
-                empty_title="No recent updates yet",
-                empty_body="Publish a contract version to start building this timeline.",
-            ),
-            columns=rx.breakpoints(initial="1", xl="2"),
-            gap="var(--hub-space-5)",
-            width="100%",
+            catalog_results(),
+            custom_attrs={"data-testid": "package-catalog"},
         ),
-        page_kicker=HOME_BADGE_TEXT,
-        page_title=APP_NAME,
-        page_intro=HOME_TAGLINE,
+        rx.cond(~PackageState.is_filtered & (HomeState.shelves.length() > 0), _contract_shelves()),
+        _api_panel(),
+        section="packages",
     )

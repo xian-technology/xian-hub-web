@@ -17,7 +17,11 @@ ADMIN_CONTRACT_VERSIONS_ROUTE = "/admin/contracts/[slug]/versions"
 ADMIN_CONTRACT_RELATIONS_ROUTE = "/admin/contracts/[slug]/relations"
 CONTRACT_DETAIL_ROUTE = "/contracts/[slug]"
 DEVELOPER_PROFILE_ROUTE = "/developers/[username]"
-HOME_BADGE_TEXT = "Xian Ecosystem"
+API_DOCS_ROUTE = "/api/v1/docs"
+SITE_URL = "https://xian.technology"
+DOCS_URL = "https://docs.xian.technology"
+GITHUB_URL = "https://github.com/xian-technology"
+HOME_TITLE = "Smart contracts you can read before you run them"
 HOME_TAGLINE = "Explore Xian products, standards and reusable smart contracts."
 
 
@@ -77,16 +81,20 @@ __all__ = [
     "ADMIN_CONTRACT_RELATIONS_ROUTE",
     "ADMIN_OPERATIONS_ROUTE",
     "ADMIN_CONTRACT_VERSIONS_ROUTE",
+    "API_DOCS_ROUTE",
     "APP_NAME",
     "BROWSE_ROUTE",
     "CONTRACT_DETAIL_ROUTE",
     "DEVELOPER_PROFILE_ROUTE",
     "DEVELOPER_LEADERBOARD_ROUTE",
-    "HOME_BADGE_TEXT",
+    "DOCS_URL",
+    "GITHUB_URL",
     "HOME_ROUTE",
+    "HOME_TITLE",
     "LOGIN_ROUTE",
     "PROFILE_SETTINGS_ROUTE",
     "REGISTER_ROUTE",
+    "SITE_URL",
     "build_admin_contract_edit_path",
     "build_admin_contract_relations_path",
     "build_admin_contract_versions_path",

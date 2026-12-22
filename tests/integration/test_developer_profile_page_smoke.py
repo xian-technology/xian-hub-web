@@ -63,5 +63,4 @@ def test_developer_profile_page_renders_public_profile_sections() -> None:
     assert '"data-testid":"app-shell"' in rendered["props"]
     assert any('"data-testid":"developer-profile-page"' in prop for prop in rendered_props)
     assert any('"data-testid":"developer-profile-loading"' in prop for prop in rendered_props)
-    assert "Developer identity" in rendered_text
     assert "Loading developer profile" in rendered_text

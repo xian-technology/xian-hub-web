@@ -8,7 +8,7 @@ import reflex as rx
 
 from contracting_hub.config import get_settings
 from contracting_hub.database import session_scope
-from contracting_hub.models import LintStatus, PublicationStatus, User
+from contracting_hub.models import User
 from contracting_hub.services.admin_contract_versions import (
     AdminContractVersionHistoryEntry,
     AdminContractVersionManagerServiceError,
@@ -23,6 +23,15 @@ from contracting_hub.services.admin_contract_versions import (
 from contracting_hub.services.auth import AuthServiceError, logout_user, resolve_current_user
 from contracting_hub.services.contract_versions import ContractVersionServiceError
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME
+from contracting_hub.states.status_badges import (
+    lint_finding_color_scheme,
+    lint_finding_location,
+    lint_severity_label,
+    lint_status_color_scheme,
+    lint_status_label,
+    publication_status_color_scheme,
+    publication_status_label,
+)
 from contracting_hub.utils.meta import (
     HOME_ROUTE,
     build_admin_contract_relations_path,
@@ -77,7 +86,6 @@ class AdminContractVersionManagerState(rx.State):
     contract_status_label: str = "Draft"
     contract_status_color_scheme: str = "gray"
     latest_public_version_label: str = "No public version yet"
-    latest_saved_version_label: str = "No versions yet"
     public_detail_href: str = ""
     metadata_edit_href: str = ""
     relations_href: str = ""
@@ -98,7 +106,6 @@ class AdminContractVersionManagerState(rx.State):
     preview_lint_unavailable_message: str = ""
     preview_lint_status_label: str = "Unavailable"
     preview_lint_status_color_scheme: str = "gray"
-    preview_lint_issue_count: int = 0
     preview_lint_error_count: int = 0
     preview_lint_warning_count: int = 0
     preview_lint_info_count: int = 0
@@ -109,9 +116,6 @@ class AdminContractVersionManagerState(rx.State):
     preview_diff_has_changes: bool = False
     preview_diff_added_lines: int = 0
     preview_diff_removed_lines: int = 0
-    preview_diff_line_delta: int = 0
-    preview_diff_hunk_count: int = 0
-    preview_diff_context_lines: int = 3
 
     @rx.var
     def is_authenticated(self) -> bool:
@@ -174,11 +178,6 @@ class AdminContractVersionManagerState(rx.State):
         return bool(self.public_detail_href)
 
     @rx.var
-    def has_relation_manager(self) -> bool:
-        """Return whether the current contract has relation-management routing."""
-        return bool(self.relations_href)
-
-    @rx.var
     def has_version_history(self) -> bool:
         """Return whether the contract already has persisted versions."""
         return bool(self.version_rows)
@@ -214,13 +213,6 @@ class AdminContractVersionManagerState(rx.State):
             and self.preview_diff_has_changes
             and bool(self.preview_diff_unified_text.strip())
         )
-
-    @rx.var
-    def preview_lint_issue_count_label(self) -> str:
-        """Return the formatted lint-issue count label."""
-        if self.preview_lint_issue_count == 1:
-            return "1 issue"
-        return f"{self.preview_lint_issue_count} issues"
 
     @rx.var
     def preview_lint_error_count_label(self) -> str:
@@ -284,38 +276,6 @@ class AdminContractVersionManagerState(rx.State):
         if self.preview_diff_removed_lines == 1:
             return "-1 line removed"
         return f"-{self.preview_diff_removed_lines} lines removed"
-
-    @rx.var
-    def preview_diff_line_delta_label(self) -> str:
-        """Return the formatted net line delta label."""
-        delta = self.preview_diff_line_delta
-        if delta > 0:
-            return f"+{delta} net lines"
-        if delta < 0:
-            return f"{delta} net lines"
-        return "0 net lines"
-
-    @rx.var
-    def preview_diff_hunk_count_label(self) -> str:
-        """Return the formatted hunk count label."""
-        if self.preview_diff_hunk_count == 1:
-            return "1 diff hunk"
-        return f"{self.preview_diff_hunk_count} diff hunks"
-
-    @rx.var
-    def preview_diff_context_lines_label(self) -> str:
-        """Return the formatted diff-context label."""
-        if self.preview_diff_context_lines == 1:
-            return "1 context line"
-        return f"{self.preview_diff_context_lines} context lines"
-
-    @rx.var
-    def source_line_count_label(self) -> str:
-        """Return the current source-editor line count."""
-        line_count = len(self.source_code_value.splitlines()) if self.source_code_value else 0
-        if line_count == 1:
-            return "1 line"
-        return f"{line_count} lines"
 
     def sync_auth_state(self) -> None:
         """Refresh the current-user shell snapshot from the auth cookie."""
@@ -486,12 +446,11 @@ class AdminContractVersionManagerState(rx.State):
         self.contract_slug = snapshot.slug
         self.contract_display_name = snapshot.display_name
         self.contract_name = snapshot.contract_name
-        self.contract_status_label = _publication_status_label(snapshot.contract_status)
-        self.contract_status_color_scheme = _publication_status_color_scheme(
+        self.contract_status_label = publication_status_label(snapshot.contract_status)
+        self.contract_status_color_scheme = publication_status_color_scheme(
             snapshot.contract_status
         )
         self.latest_public_version_label = snapshot.latest_public_version or "No public version yet"
-        self.latest_saved_version_label = snapshot.latest_saved_version or "No versions yet"
         self.public_detail_href = snapshot.public_detail_href or ""
         self.metadata_edit_href = snapshot.edit_href
         self.relations_href = (
@@ -505,9 +464,8 @@ class AdminContractVersionManagerState(rx.State):
         self.preview_can_publish = preview.can_publish
         self.preview_lint_has_report = preview.has_lint_report
         self.preview_lint_unavailable_message = preview.lint_unavailable_message or ""
-        self.preview_lint_status_label = _lint_status_label(preview.lint_status)
-        self.preview_lint_status_color_scheme = _lint_status_color_scheme(preview.lint_status)
-        self.preview_lint_issue_count = int((preview.lint_summary or {}).get("issue_count", 0))
+        self.preview_lint_status_label = lint_status_label(preview.lint_status)
+        self.preview_lint_status_color_scheme = lint_status_color_scheme(preview.lint_status)
         self.preview_lint_error_count = int((preview.lint_summary or {}).get("error_count", 0))
         self.preview_lint_warning_count = int((preview.lint_summary or {}).get("warning_count", 0))
         self.preview_lint_info_count = int((preview.lint_summary or {}).get("info_count", 0))
@@ -522,9 +480,6 @@ class AdminContractVersionManagerState(rx.State):
         self.preview_diff_has_changes = bool(preview.diff_summary.get("has_changes", False))
         self.preview_diff_added_lines = int(preview.diff_summary.get("added_lines", 0))
         self.preview_diff_removed_lines = int(preview.diff_summary.get("removed_lines", 0))
-        self.preview_diff_line_delta = int(preview.diff_summary.get("line_delta", 0))
-        self.preview_diff_hunk_count = int(preview.diff_summary.get("hunk_count", 0))
-        self.preview_diff_context_lines = int(preview.diff_summary.get("context_lines", 3))
 
     def _apply_service_error(self, error: Exception) -> None:
         if isinstance(error, AuthServiceError):
@@ -565,7 +520,6 @@ class AdminContractVersionManagerState(rx.State):
         self.preview_lint_unavailable_message = ""
         self.preview_lint_status_label = "Unavailable"
         self.preview_lint_status_color_scheme = "gray"
-        self.preview_lint_issue_count = 0
         self.preview_lint_error_count = 0
         self.preview_lint_warning_count = 0
         self.preview_lint_info_count = 0
@@ -576,9 +530,6 @@ class AdminContractVersionManagerState(rx.State):
         self.preview_diff_has_changes = False
         self.preview_diff_added_lines = 0
         self.preview_diff_removed_lines = 0
-        self.preview_diff_line_delta = 0
-        self.preview_diff_hunk_count = 0
-        self.preview_diff_context_lines = 3
 
     def _reset_form(self) -> None:
         self.semantic_version_value = ""
@@ -595,10 +546,10 @@ def _serialize_version_row(
 ) -> AdminContractVersionRowPayload:
     return {
         "semantic_version": entry.semantic_version,
-        "status_label": _publication_status_label(entry.status),
-        "status_color_scheme": _publication_status_color_scheme(entry.status),
-        "lint_status_label": _lint_status_label(entry.lint_status),
-        "lint_status_color_scheme": _lint_status_color_scheme(entry.lint_status),
+        "status_label": publication_status_label(entry.status),
+        "status_color_scheme": publication_status_color_scheme(entry.status),
+        "lint_status_label": lint_status_label(entry.lint_status),
+        "lint_status_color_scheme": lint_status_color_scheme(entry.lint_status),
         "previous_version_label": entry.previous_version or "Initial release",
         "created_at_label": format_admin_version_timestamp(entry.created_at),
         "published_at_label": format_admin_version_timestamp(entry.published_at),
@@ -612,69 +563,11 @@ def _serialize_lint_finding(
     finding,
 ) -> AdminContractVersionLintFindingPayload:
     return {
-        "severity_label": _format_lint_severity_label(finding.severity),
-        "severity_color_scheme": _lint_finding_color_scheme(finding.severity),
-        "location_label": _format_lint_finding_location(finding.line, finding.column),
+        "severity_label": lint_severity_label(finding.severity),
+        "severity_color_scheme": lint_finding_color_scheme(finding.severity),
+        "location_label": lint_finding_location(finding.line, finding.column),
         "message": finding.message,
     }
-
-
-def _publication_status_label(status: PublicationStatus | None) -> str:
-    if status is None:
-        return "Pending"
-    return status.value.replace("_", " ").title()
-
-
-def _publication_status_color_scheme(status: PublicationStatus | None) -> str:
-    if status is PublicationStatus.PUBLISHED:
-        return "grass"
-    if status in {PublicationStatus.DEPRECATED, PublicationStatus.ARCHIVED}:
-        return "orange"
-    return "gray"
-
-
-def _lint_status_label(status: LintStatus | None) -> str:
-    if status is LintStatus.PASS:
-        return "Pass"
-    if status is LintStatus.WARN:
-        return "Warn"
-    if status is LintStatus.FAIL:
-        return "Fail"
-    return "Unavailable"
-
-
-def _lint_status_color_scheme(status: LintStatus | None) -> str:
-    if status is LintStatus.PASS:
-        return "grass"
-    if status is LintStatus.WARN:
-        return "orange"
-    if status is LintStatus.FAIL:
-        return "tomato"
-    return "gray"
-
-
-def _format_lint_severity_label(severity: str) -> str:
-    normalized = severity.strip().lower()
-    if normalized == "warn":
-        return "Warning"
-    return normalized.title() or "Issue"
-
-
-def _lint_finding_color_scheme(severity: str) -> str:
-    normalized = severity.strip().lower()
-    if normalized in {"error", "fatal"}:
-        return "tomato"
-    if normalized in {"warn", "warning"}:
-        return "orange"
-    return "gray"
-
-
-def _format_lint_finding_location(line: int | None, column: int | None) -> str:
-    if line is None and column is None:
-        return "Location unavailable"
-    if column is None:
-        return f"Line {line}"
-    return f"Line {line}, Column {column}"
 
 
 __all__ = ["AdminContractVersionManagerState"]

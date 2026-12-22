@@ -19,7 +19,6 @@ def test_leaderboard_filter_can_be_submitted_before_a_server_round_trip(
         const sort = form.elements.namedItem('sort');
         sort.value = 'weighted_rating';
         sort.dispatchEvent(new Event('change', { bubbles: true }));
-        form.requestSubmit();
     }""")
 
     expect(page).to_have_url(f"{live_server_url}/developers?sort=weighted_rating")
@@ -48,7 +47,7 @@ def test_public_leaderboard_filters_link_to_developer_profiles(
 ) -> None:
     page.goto(f"{live_server_url}/")
 
-    page.get_by_role("link", name="Developers").click()
+    page.get_by_role("navigation", name="Primary").get_by_role("link", name="Developers").click()
 
     leaderboard_page = page.locator('[data-testid="developer-leaderboard-page"]')
     leaderboard_filters = page.locator('[data-testid="developer-leaderboard-filters"]')
@@ -65,7 +64,6 @@ def test_public_leaderboard_filters_link_to_developer_profiles(
     leaderboard_filters.locator('select[name="sort"]').select_option("weighted_rating")
     leaderboard_filters.locator('select[name="timeframe"]').select_option("recent")
     leaderboard_filters.locator('select[name="window"]').select_option("90")
-    leaderboard_filters.get_by_role("button", name="Apply ranking").click()
 
     expect(page).to_have_url(
         f"{live_server_url}/developers?sort=weighted_rating&timeframe=recent&window=90"
@@ -77,12 +75,10 @@ def test_public_leaderboard_filters_link_to_developer_profiles(
         "window": ["90"],
     }
 
-    expect(leaderboard_results).to_contain_text("Top rated")
-    expect(leaderboard_results).to_contain_text("Recent window")
     expect(leaderboard_results).to_contain_text("Last 90 days")
 
     alice_card = leaderboard_cards.filter(has_text="Alice Validator")
-    alice_card.get_by_role("link", name="View profile").click()
+    alice_card.get_by_role("link", name="Alice Validator").click()
 
     profile_page = page.locator('[data-testid="developer-profile-page"]')
     profile_overview = page.locator('[data-testid="developer-profile-overview"]')

@@ -17,12 +17,9 @@ from contracting_hub.services.admin_catalog_operations import (
 from contracting_hub.services.auth import AuthServiceError, AuthServiceErrorCode
 from contracting_hub.states.admin_catalog_operations import (
     AdminCatalogOperationsState,
-    _audit_log_count_label,
-    _category_count_label,
-    _featured_count_label,
     _linked_contract_count_label,
-    _publication_status_color_scheme,
 )
+from contracting_hub.states.status_badges import publication_status_color_scheme
 from contracting_hub.utils.meta import HOME_ROUTE
 
 
@@ -120,9 +117,6 @@ def test_admin_catalog_operations_state_load_page_applies_snapshot_and_auth_shel
     assert state.has_categories is True
     assert state.has_featured_contracts is True
     assert state.has_audit_logs is True
-    assert state.category_count_label == "1 category"
-    assert state.featured_count_label == "1 featured contract"
-    assert state.audit_log_count_label == "1 recent audit entry"
     assert state.category_rows[0]["slug"] == "treasury"
     assert state.featured_contract_rows[0]["has_public_detail"] is True
     assert state.audit_log_rows[0]["summary"] == "Marked contract escrow as featured."
@@ -167,13 +161,8 @@ def test_admin_catalog_operations_state_setters_edit_flow_and_helper_labels() ->
     assert state.is_editing_category is False
     assert state.category_sort_order_value == "0"
     assert state.category_form_error == "The selected category is no longer available."
-    assert _category_count_label(2) == "2 categories"
     assert _linked_contract_count_label(1) == "1 linked contract"
-    assert _audit_log_count_label(3) == "3 recent audit entries"
-    assert _publication_status_color_scheme(PublicationStatus.DEPRECATED.value) == "orange"
-    assert _featured_count_label(_build_snapshot(is_featured=False).featured_contracts) == (
-        "0 featured contracts"
-    )
+    assert publication_status_color_scheme(PublicationStatus.DEPRECATED) == "orange"
 
 
 def test_admin_catalog_operations_state_submit_form_handles_create_update_and_errors(

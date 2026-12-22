@@ -55,9 +55,6 @@ def _collect_props(node: dict[str, object]) -> list[str]:
 
 def test_contract_related_contracts_component_renders_visible_incoming_and_outgoing_links() -> None:
     rendered = contract_related_contracts(
-        total_count_label="2 public links",
-        outgoing_count_label="1 outgoing link",
-        incoming_count_label="1 incoming link",
         outgoing_relations=[
             {
                 "relation_label": "Depends on",
@@ -91,10 +88,6 @@ def test_contract_related_contracts_component_renders_visible_incoming_and_outgo
 
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"contract-related-contracts"' in rendered["props"]
-    assert "Relation map" in rendered_text
-    assert "Outgoing links" in rendered_text
-    assert "Incoming links" in rendered_text
-    assert "2 public links" in rendered_text
-    assert "1 outgoing link" in rendered_text
-    assert "1 incoming link" in rendered_text
+    assert "This contract links to" in rendered_text
+    assert "Linked from" in rendered_text
     assert any("data-testid" in prop for prop in rendered_props)

@@ -63,5 +63,5 @@ def test_admin_catalog_operations_page_renders_workspace_sections() -> None:
     assert '"data-testid":"app-shell"' in rendered["props"]
     assert any('"data-testid":"admin-catalog-page"' in prop for prop in rendered_props)
     assert any('"data-testid":"admin-catalog-loading"' in prop for prop in rendered_props)
-    assert "Admin catalog operations" in rendered_text
+    assert "Catalog operations" in rendered_text
     assert "Loading catalog operations" in rendered_text

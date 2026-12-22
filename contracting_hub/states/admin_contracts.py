@@ -25,6 +25,7 @@ from contracting_hub.services.admin_contracts import (
 )
 from contracting_hub.services.auth import AuthServiceError, logout_user, resolve_current_user
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME
+from contracting_hub.states.status_badges import publication_status_color_scheme
 from contracting_hub.utils.meta import HOME_ROUTE
 
 _SETTINGS = get_settings()
@@ -38,9 +39,7 @@ class AdminContractRowPayload(TypedDict):
     contract_name: str
     short_summary: str
     status_label: str
-    status_background: str
-    status_border: str
-    status_text: str
+    status_color_scheme: str
     featured_label: str
     featured_visible: bool
     author_name: str
@@ -64,9 +63,7 @@ class AdminContractStatusTabPayload(TypedDict):
     label: str
     count: str
     href: str
-    background: str
-    border_color: str
-    text_color: str
+    is_active: bool
 
 
 class AdminContractsState(rx.State):
@@ -191,13 +188,14 @@ class AdminContractsState(rx.State):
         self._clear_feedback()
         return rx.redirect(HOME_ROUTE, replace=True)
 
-    def set_query(self, value: str) -> None:
-        """Update the current admin search input."""
-        self.query = value
-
-    def set_selected_featured_filter(self, value: str) -> None:
-        """Update the featured-state filter control."""
-        self.selected_featured_filter = value
+    @rx.var
+    def filter_form_key(self) -> str:
+        """Reset browser-owned inputs when a different index snapshot loads."""
+        return build_admin_contracts_path(
+            query=self.query,
+            status_filter=self.selected_status_filter,
+            featured_filter=self.selected_featured_filter,
+        )
 
     def apply_filters(self, form_data: dict[str, Any]) -> rx.event.EventSpec:
         """Redirect to the canonical admin index URL for the submitted filters."""
@@ -310,27 +308,18 @@ def _serialize_status_tab(tab: AdminContractStatusTab) -> AdminContractStatusTab
         "label": tab.label,
         "count": str(tab.count),
         "href": tab.href,
-        "background": (
-            "rgba(226, 205, 165, 0.22)" if tab.is_active else "rgba(255, 252, 246, 0.9)"
-        ),
-        "border_color": (
-            "rgba(141, 95, 37, 0.45)" if tab.is_active else "rgba(148, 128, 97, 0.18)"
-        ),
-        "text_color": "var(--hub-color-text)" if tab.is_active else "var(--hub-color-text-muted)",
+        "is_active": tab.is_active,
     }
 
 
 def _serialize_contract_row(entry: AdminContractIndexEntry) -> AdminContractRowPayload:
-    status_background, status_border, status_text = _status_badge_style(entry.status.value)
     return {
         "slug": entry.slug,
         "display_name": entry.display_name,
         "contract_name": entry.contract_name,
         "short_summary": entry.short_summary,
         "status_label": entry.status.value.title(),
-        "status_background": status_background,
-        "status_border": status_border,
-        "status_text": status_text,
+        "status_color_scheme": publication_status_color_scheme(entry.status),
         "featured_label": "Featured",
         "featured_visible": entry.featured,
         "author_name": entry.author_name,
@@ -346,32 +335,6 @@ def _serialize_contract_row(entry: AdminContractIndexEntry) -> AdminContractRowP
         "can_delete": entry.can_delete,
         "action_hint": entry.action_hint,
     }
-
-
-def _status_badge_style(status_value: str) -> tuple[str, str, str]:
-    if status_value == AdminContractStatusFilter.PUBLISHED.value:
-        return (
-            "rgba(220, 248, 231, 0.95)",
-            "1px solid rgba(46, 125, 50, 0.22)",
-            "#1b5e20",
-        )
-    if status_value == AdminContractStatusFilter.DRAFT.value:
-        return (
-            "rgba(255, 247, 224, 0.95)",
-            "1px solid rgba(166, 115, 0, 0.22)",
-            "#7a4f01",
-        )
-    if status_value == AdminContractStatusFilter.ARCHIVED.value:
-        return (
-            "rgba(237, 240, 244, 0.95)",
-            "1px solid rgba(92, 102, 114, 0.22)",
-            "#41505f",
-        )
-    return (
-        "rgba(240, 235, 255, 0.95)",
-        "1px solid rgba(91, 76, 149, 0.18)",
-        "#4b3f8c",
-    )
 
 
 def _result_count_label(total_results: int) -> str:

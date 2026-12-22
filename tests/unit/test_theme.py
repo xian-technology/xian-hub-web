@@ -1,13 +1,30 @@
+import re
+from pathlib import Path
+
 from contracting_hub import theme
 
+ASSETS = Path(__file__).parents[2] / "assets"
 
-def test_theme_exports_global_tokens_and_assets() -> None:
-    assert theme.ACCENT_COLOR == "grass"
-    assert theme.FONT_FAMILIES["display"].startswith('"Space Grotesk"')
-    assert theme.COLOR_TOKENS["canvas"] == "#f5efe2"
-    assert theme.SPACING_SCALE["7"] == "2rem"
-    assert theme.LAYOUT_TOKENS["max_width"] == "76rem"
-    assert theme.APP_STYLESHEETS
-    assert theme.APP_STYLE["--hub-color-canvas"] == theme.COLOR_TOKENS["canvas"]
-    assert theme.APP_STYLE["--hub-layout-max-width"] == theme.LAYOUT_TOKENS["max_width"]
-    assert theme.APP_STYLE["font_family"] == "var(--hub-font-body)"
+
+def test_the_stylesheet_ships_with_every_token_and_file_it_uses() -> None:
+    css = "".join((ASSETS / sheet.lstrip("/")).read_text() for sheet in theme.APP_STYLESHEETS)
+
+    assert set(re.findall(r"var\((--hub-[\w-]+)", css)) <= set(
+        re.findall(r"(--hub-[\w-]+)\s*:", css)
+    ) | {"--hub-gap"}
+    for url in re.findall(r"url\((/[^)]+)\)", css):
+        assert (ASSETS / url.lstrip("/")).is_file(), url
+
+
+def test_dark_mode_restates_every_colour() -> None:
+    css = (ASSETS / "hub.css").read_text()
+    light, dark = (
+        set(
+            re.findall(
+                r"(--hub-color-[\w-]+):", css[css.index(start) : css.index("}", css.index(start))]
+            )
+        )
+        for start in (":root {", ".dark {")
+    )
+
+    assert light == dark

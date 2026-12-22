@@ -28,6 +28,7 @@ def test_authenticated_users_can_manage_profile_settings(
     page.goto(f"{live_server_url}{PROFILE_SETTINGS_ROUTE}")
 
     profile_form = page.locator('[data-testid="profile-settings-form"]')
+    profile_page = page.locator('[data-testid="profile-settings-page"]')
     session_navigation = page.locator('[data-testid="session-navigation"]')
     settings_url = f"{live_server_url}{PROFILE_SETTINGS_ROUTE}/"
 
@@ -47,7 +48,9 @@ def test_authenticated_users_can_manage_profile_settings(
 
     expect(profile_form).to_contain_text("Profile updated.")
     expect(session_navigation).to_contain_text("Eve Ops")
-    expect(session_navigation).to_contain_text("@eve_ops")
+    session_navigation.get_by_role("button", name="Account menu").click()
+    expect(page.get_by_role("menu")).to_contain_text("@eve_ops")
+    page.keyboard.press("Escape")
 
     page.locator('[data-testid="avatar-upload"] input[type="file"]').set_input_files(
         {
@@ -57,11 +60,11 @@ def test_authenticated_users_can_manage_profile_settings(
         }
     )
 
-    expect(profile_form).to_contain_text("Avatar updated.")
-    expect(profile_form).to_contain_text("Avatar on file")
-    expect(profile_form.get_by_role("button", name="Remove avatar")).to_be_visible()
+    expect(profile_page).to_contain_text("Avatar updated.")
+    expect(profile_page).to_contain_text("Avatar on file")
+    expect(profile_page.get_by_role("button", name="Remove avatar")).to_be_visible()
 
-    profile_form.get_by_role("button", name="Remove avatar").click()
+    profile_page.get_by_role("button", name="Remove avatar").click()
 
-    expect(profile_form).to_contain_text("Avatar removed.")
-    expect(profile_form).to_contain_text("No avatar uploaded yet")
+    expect(profile_page).to_contain_text("Avatar removed.")
+    expect(profile_page).to_contain_text("No avatar uploaded yet")

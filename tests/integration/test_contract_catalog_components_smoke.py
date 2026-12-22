@@ -1,13 +1,10 @@
 from __future__ import annotations
 
 import pytest
-import reflex as rx
 
 from contracting_hub.components import (
-    ContractCardMetric,
     contract_card,
     contract_metadata_badge,
-    contract_rating_summary,
 )
 
 pytestmark = pytest.mark.smoke
@@ -36,50 +33,36 @@ def _rendered_text(node: dict[str, object]) -> list[str]:
     return text_fragments
 
 
-def test_contract_catalog_components_render_shared_card_metadata_and_rating() -> None:
+def test_contract_card_names_the_contract_its_release_and_its_reception() -> None:
     rendered = contract_card(
-        badges=rx.flex(
-            contract_metadata_badge("DeFi", tone="category"),
-            contract_metadata_badge("Published", tone="success"),
-            contract_metadata_badge("Featured", tone="featured"),
-            wrap="wrap",
-            gap="0.5rem",
-        ),
-        context_label="Updated Mar 9, 2026",
         display_name="Escrow Vault",
         contract_name="con_escrow_vault",
         short_summary="Escrow and settlement primitives for Xian treasury flows.",
-        metrics=(
-            ContractCardMetric("Version", "1.2.0"),
-            ContractCardMetric(
-                "Rating",
-                contract_rating_summary(
-                    headline="4.8 avg",
-                    detail="12 ratings",
-                    empty=False,
-                ),
-            ),
-            ContractCardMetric("Stars", "41"),
-        ),
+        href="/contracts/escrow-vault",
+        version="1.2.0",
+        star_count="41",
+        rating_headline="4.8 avg",
+        rating_detail="12 ratings",
+        rating_empty=False,
+        context_label="Updated Mar 9, 2026",
         author_name="Avery",
-        tags=rx.flex(
-            contract_metadata_badge("escrow"),
-            contract_metadata_badge("treasury"),
-            wrap="wrap",
-            gap="0.5rem",
-        ),
-        metric_columns="3",
+        badges=(contract_metadata_badge("Deprecated", tone="warning"),),
         custom_attrs={"data-testid": "contract-card"},
     ).render()
     rendered_text = _rendered_text(rendered)
 
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"contract-card"' in rendered["props"]
-    assert "DeFi" in rendered_text
-    assert "Published" in rendered_text
-    assert "Featured" in rendered_text
-    assert "Escrow Vault" in rendered_text
-    assert "con_escrow_vault" in rendered_text
-    assert "4.8 avg" in rendered_text
-    assert "12 ratings" in rendered_text
-    assert "Avery" in rendered_text
+    assert "/contracts/escrow-vault" in repr(rendered)
+    for text in (
+        "Escrow Vault",
+        "con_escrow_vault",
+        "1.2.0",
+        "41",
+        "4.8 avg",
+        "12 ratings",
+        "Avery",
+        "Deprecated",
+        "Updated Mar 9, 2026",
+    ):
+        assert text in rendered_text

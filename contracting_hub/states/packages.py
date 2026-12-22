@@ -18,6 +18,15 @@ class PackageState(rx.State):
     error: str = ""
     loading: bool = True
 
+    @rx.var
+    def is_filtered(self) -> bool:
+        return bool(self.query or self.kind)
+
+    @rx.var
+    def spotlight(self) -> Card | None:
+        """The first release the unfiltered homepage opens up to show its contracts."""
+        return self.cards[0] if self.cards and not self.is_filtered else None
+
     def load_catalog(self):
         params = self.router.url.query_parameters
         self.query = params.get("query", "")

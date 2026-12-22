@@ -68,6 +68,5 @@ def test_developer_leaderboard_page_renders_public_sections() -> None:
     assert any('id:"leaderboard-sort"' in prop for prop in rendered_props)
     assert any('id:"leaderboard-timeframe"' in prop for prop in rendered_props)
     assert any('id:"leaderboard-window"' in prop for prop in rendered_props)
-    assert "Developer Leaderboard" in rendered_text
-    assert "Leaderboard controls" in rendered_text
-    assert "Loading developer rankings" in rendered_text
+    assert "Rank by" in rendered_text
+    assert "Loading developers" in rendered_text

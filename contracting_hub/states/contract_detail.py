@@ -12,12 +12,11 @@ from contracting_hub.config import get_settings
 from contracting_hub.database import session_scope
 from contracting_hub.integrations.playground import build_playground_url
 from contracting_hub.models import (
-    LintStatus,
-    PublicationStatus,
     User,
 )
 from contracting_hub.services.auth import resolve_current_user
 from contracting_hub.services.contract_detail import (
+    ContractDetailAuthorSummary,
     ContractDetailSnapshot,
     load_contract_detail_engagement_snapshot_safe,
     load_public_contract_detail_snapshot_safe,
@@ -25,6 +24,15 @@ from contracting_hub.services.contract_detail import (
 from contracting_hub.services.ratings import ContractRatingServiceError, submit_contract_rating
 from contracting_hub.services.stars import ContractStarServiceError, toggle_contract_star
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME, POST_LOGIN_PATH_STORAGE_KEY
+from contracting_hub.states.status_badges import (
+    lint_finding_color_scheme,
+    lint_finding_location,
+    lint_severity_label,
+    lint_status_color_scheme,
+    lint_status_label,
+    publication_status_color_scheme,
+    publication_status_label,
+)
 from contracting_hub.utils import build_contract_rating_display, format_contract_calendar_date
 from contracting_hub.utils.meta import (
     BROWSE_ROUTE,
@@ -73,7 +81,6 @@ class RelatedContractPayload(TypedDict):
     contract_name: str
     short_summary: str
     author_label: str
-    primary_category_label: str
     latest_version_label: str
 
 
@@ -90,12 +97,12 @@ class ContractDetailState(rx.State):
     post_login_path: str = rx.LocalStorage("", name=POST_LOGIN_PATH_STORAGE_KEY)
     current_user_id: int | None = None
     load_state: str = "loading"
+    view: str = "source"
     contract_slug: str = ""
     display_name: str = ""
     contract_name: str = ""
     short_summary: str = ""
     long_description: str = ""
-    header_context_label: str = ""
     contract_status_label: str = ""
     contract_status_color_scheme: str = "gray"
     version_label: str = ""
@@ -118,16 +125,9 @@ class ContractDetailState(rx.State):
     selected_version_diff_has_changes: bool = False
     selected_version_diff_added_lines: int = 0
     selected_version_diff_removed_lines: int = 0
-    selected_version_diff_line_delta: int = 0
-    selected_version_diff_hunk_count: int = 0
-    selected_version_diff_context_lines: int = 3
     available_versions: list[VersionHistoryPayload] = []
     outgoing_related_contracts: list[RelatedContractPayload] = []
     incoming_related_contracts: list[RelatedContractPayload] = []
-    version_count_label: str = "0 public versions"
-    related_contract_count_label: str = "0 public links"
-    outgoing_related_contract_count_label: str = "0 outgoing links"
-    incoming_related_contract_count_label: str = "0 incoming links"
     published_label: str = "Pending"
     updated_label: str = "Pending"
     star_count_value: int = 0
@@ -152,7 +152,6 @@ class ContractDetailState(rx.State):
     author_bio: str = ""
     author_profile_href: str = ""
     author_links: list[AuthorLinkPayload] = []
-    primary_category_label: str = "Uncategorized"
     category_labels: list[str] = []
     tag_labels: list[str] = []
     featured: bool = False
@@ -161,7 +160,6 @@ class ContractDetailState(rx.State):
     documentation_url: str = ""
     package_href: str = ""
     source_repository_url: str = ""
-    browse_href: str = BROWSE_ROUTE
 
     @rx.var
     def is_loading(self) -> bool:
@@ -195,11 +193,6 @@ class ContractDetailState(rx.State):
         )
 
     @rx.var
-    def has_current_user_rating(self) -> bool:
-        """Return whether the current user has already rated this contract."""
-        return self.current_user_rating_score is not None
-
-    @rx.var
     def current_user_rating_label(self) -> str:
         """Return a compact personalized rating summary."""
         if self.current_user_rating_score is None:
@@ -214,30 +207,9 @@ class ContractDetailState(rx.State):
         return "Log in to save favorites and rate this contract."
 
     @rx.var
-    def star_button_label(self) -> str:
-        """Return the inline star button label."""
-        if self.star_pending:
-            return "Updating favorite..."
-        return "Starred" if self.starred_by_current_user else "Star contract"
-
-    @rx.var
-    def star_button_helper(self) -> str:
-        """Return a personalized star-status line."""
-        if not self.is_authenticated:
-            return _format_total_stars_label(self.star_count_value)
-        if self.starred_by_current_user:
-            return "Saved in your favorites."
-        return "Save this release to your favorites."
-
-    @rx.var
     def star_total_label(self) -> str:
         """Return the current public star total."""
         return _format_total_stars_label(self.star_count_value)
-
-    @rx.var
-    def has_author_secondary(self) -> bool:
-        """Return whether the author panel has a secondary identity line."""
-        return bool(self.author_secondary)
 
     @rx.var
     def has_author_bio(self) -> bool:
@@ -314,11 +286,6 @@ class ContractDetailState(rx.State):
         return bool(self.incoming_related_contracts)
 
     @rx.var
-    def selected_version_lint_issue_count_label(self) -> str:
-        """Return one human-readable issue-count label."""
-        return _format_lint_issue_count_label(self.selected_version_lint_issue_count)
-
-    @rx.var
     def selected_version_lint_error_count_label(self) -> str:
         """Return one human-readable error-count label."""
         return _format_lint_error_count_label(self.selected_version_lint_error_count)
@@ -371,23 +338,15 @@ class ContractDetailState(rx.State):
         """Return one human-readable removed-lines label for the diff summary."""
         return _format_removed_lines_label(self.selected_version_diff_removed_lines)
 
-    @rx.var
-    def selected_version_diff_line_delta_label(self) -> str:
-        """Return one human-readable net line-delta label."""
-        return _format_line_delta_label(self.selected_version_diff_line_delta)
-
-    @rx.var
-    def selected_version_diff_hunk_count_label(self) -> str:
-        """Return one human-readable hunk-count label."""
-        return _format_hunk_count_label(self.selected_version_diff_hunk_count)
-
-    @rx.var
-    def selected_version_diff_context_lines_label(self) -> str:
-        """Return one human-readable context-lines label."""
-        return _format_context_lines_label(self.selected_version_diff_context_lines)
+    def show_view(self, view: str) -> None:
+        """Switch between the source and what surrounds it."""
+        self.view = view
 
     def load_page(self) -> None:
-        """Load one public contract snapshot from the current route params."""
+        """Load one public contract snapshot from the current route params.
+
+        The open view survives a version switch; another contract starts at its source.
+        """
         self._clear_engagement_feedback()
         self.star_pending = False
         self.rating_pending = False
@@ -397,6 +356,8 @@ class ContractDetailState(rx.State):
             slug=params.get("slug"),
             semantic_version=params.get("version"),
         )
+        if snapshot.slug != self.contract_slug:
+            self.view = "source"
         self._apply_snapshot(snapshot)
         self._load_engagement_state()
         self._load_playground_link()
@@ -512,6 +473,16 @@ class ContractDetailState(rx.State):
         )
         self.rating_pending = False
 
+    def _apply_author(self, author: ContractDetailAuthorSummary) -> None:
+        self.author_name = author.display_name
+        self.author_secondary = f"@{author.username}" if author.username else "Curated author"
+        self.author_initials = _author_initials(author.display_name)
+        self.author_bio = author.bio or ""
+        self.author_profile_href = (
+            build_developer_profile_path(author.username) if author.username else ""
+        )
+        self.author_links = _serialize_author_links(author)
+
     def _apply_snapshot(self, snapshot: ContractDetailSnapshot) -> None:
         if not snapshot.found:
             self._apply_missing(snapshot.slug)
@@ -523,16 +494,18 @@ class ContractDetailState(rx.State):
         self.short_summary = snapshot.short_summary
         self.long_description = snapshot.long_description
         self.version_label = snapshot.selected_version or "No published version"
-        self.version_status_label = _status_label(snapshot.selected_version_status)
-        self.version_status_color_scheme = _status_color_scheme(snapshot.selected_version_status)
+        self.version_status_label = publication_status_label(snapshot.selected_version_status)
+        self.version_status_color_scheme = publication_status_color_scheme(
+            snapshot.selected_version_status
+        )
         self.selected_version_source_code = snapshot.selected_version_source_code
         self.selected_version_changelog = snapshot.selected_version_changelog or ""
         self.selected_version_is_latest_public = snapshot.selected_version_is_latest_public
         self.selected_version_has_lint_report = snapshot.selected_version_lint.has_report
-        self.selected_version_lint_status_label = _lint_status_label(
+        self.selected_version_lint_status_label = lint_status_label(
             snapshot.selected_version_lint.status
         )
-        self.selected_version_lint_status_color_scheme = _lint_status_color_scheme(
+        self.selected_version_lint_status_color_scheme = lint_status_color_scheme(
             snapshot.selected_version_lint.status
         )
         self.selected_version_lint_issue_count = snapshot.selected_version_lint.issue_count
@@ -550,9 +523,6 @@ class ContractDetailState(rx.State):
         self.selected_version_diff_has_changes = snapshot.selected_version_diff.has_changes
         self.selected_version_diff_added_lines = snapshot.selected_version_diff.added_lines
         self.selected_version_diff_removed_lines = snapshot.selected_version_diff.removed_lines
-        self.selected_version_diff_line_delta = snapshot.selected_version_diff.line_delta
-        self.selected_version_diff_hunk_count = snapshot.selected_version_diff.hunk_count
-        self.selected_version_diff_context_lines = snapshot.selected_version_diff.context_lines
         self.available_versions = _serialize_available_versions(snapshot)
         self.outgoing_related_contracts = _serialize_related_contracts(
             snapshot.outgoing_related_contracts
@@ -560,47 +530,18 @@ class ContractDetailState(rx.State):
         self.incoming_related_contracts = _serialize_related_contracts(
             snapshot.incoming_related_contracts
         )
-        self.version_count_label = _format_version_count_label(len(snapshot.available_versions))
-        total_related_contracts = len(snapshot.outgoing_related_contracts) + len(
-            snapshot.incoming_related_contracts
-        )
-        self.related_contract_count_label = _format_related_contract_count_label(
-            total_related_contracts
-        )
-        self.outgoing_related_contract_count_label = _format_relation_group_count_label(
-            len(snapshot.outgoing_related_contracts),
-            direction="outgoing",
-        )
-        self.incoming_related_contract_count_label = _format_relation_group_count_label(
-            len(snapshot.incoming_related_contracts),
-            direction="incoming",
-        )
         self.published_label = format_contract_calendar_date(snapshot.selected_version_published_at)
         self.updated_label = format_contract_calendar_date(snapshot.updated_at)
-        self.header_context_label = (
-            f"Version {self.version_label} • Published {self.published_label} • "
-            f"Updated {self.updated_label}"
+        self.contract_status_label = publication_status_label(snapshot.contract_status)
+        self.contract_status_color_scheme = publication_status_color_scheme(
+            snapshot.contract_status
         )
-        self.contract_status_label = _status_label(snapshot.contract_status)
-        self.contract_status_color_scheme = _status_color_scheme(snapshot.contract_status)
         self._apply_star_count(snapshot.star_count)
         self._apply_rating_aggregate(
             average_rating=snapshot.average_rating,
             rating_count=snapshot.rating_count,
         )
-        self.author_name = snapshot.author.display_name
-        self.author_secondary = (
-            f"@{snapshot.author.username}" if snapshot.author.username else "Curated author"
-        )
-        self.author_initials = _author_initials(snapshot.author.display_name)
-        self.author_bio = snapshot.author.bio or ""
-        self.author_profile_href = (
-            build_developer_profile_path(snapshot.author.username)
-            if snapshot.author.username
-            else ""
-        )
-        self.author_links = _serialize_author_links(snapshot)
-        self.primary_category_label = snapshot.primary_category_name or "Uncategorized"
+        self._apply_author(snapshot.author)
         self.category_labels = list(snapshot.category_names)
         self.tag_labels = list(snapshot.tag_names)
         self.featured = snapshot.featured
@@ -611,7 +552,6 @@ class ContractDetailState(rx.State):
         self.documentation_url = snapshot.documentation_url or ""
         self.package_href = snapshot.package_href
         self.source_repository_url = snapshot.source_repository_url or ""
-        self.browse_href = BROWSE_ROUTE
 
     def _apply_missing(self, slug: str | None) -> None:
         self.load_state = "missing"
@@ -620,7 +560,6 @@ class ContractDetailState(rx.State):
         self.contract_name = ""
         self.short_summary = ""
         self.long_description = ""
-        self.header_context_label = ""
         self.contract_status_label = ""
         self.contract_status_color_scheme = "gray"
         self.version_label = ""
@@ -643,16 +582,9 @@ class ContractDetailState(rx.State):
         self.selected_version_diff_has_changes = False
         self.selected_version_diff_added_lines = 0
         self.selected_version_diff_removed_lines = 0
-        self.selected_version_diff_line_delta = 0
-        self.selected_version_diff_hunk_count = 0
-        self.selected_version_diff_context_lines = 3
         self.available_versions = []
         self.outgoing_related_contracts = []
         self.incoming_related_contracts = []
-        self.version_count_label = "0 public versions"
-        self.related_contract_count_label = "0 public links"
-        self.outgoing_related_contract_count_label = "0 outgoing links"
-        self.incoming_related_contract_count_label = "0 incoming links"
         self.published_label = "Pending"
         self.updated_label = "Pending"
         self.star_count = "0"
@@ -665,7 +597,6 @@ class ContractDetailState(rx.State):
         self.author_bio = ""
         self.author_profile_href = ""
         self.author_links = []
-        self.primary_category_label = "Uncategorized"
         self.category_labels = []
         self.tag_labels = []
         self.featured = False
@@ -674,7 +605,6 @@ class ContractDetailState(rx.State):
         self.documentation_url = ""
         self.package_href = ""
         self.source_repository_url = ""
-        self.browse_href = BROWSE_ROUTE
         self._reset_engagement_state()
         self.playground_href = ""
         self.playground_error = ""
@@ -770,14 +700,14 @@ class ContractDetailState(rx.State):
         self.current_user_id = user.id
 
 
-def _serialize_author_links(snapshot: ContractDetailSnapshot) -> list[AuthorLinkPayload]:
+def _serialize_author_links(author: ContractDetailAuthorSummary) -> list[AuthorLinkPayload]:
     links: list[AuthorLinkPayload] = []
-    if snapshot.author.website_url:
-        links.append({"label": "Website", "href": snapshot.author.website_url})
-    if snapshot.author.github_url:
-        links.append({"label": "GitHub", "href": snapshot.author.github_url})
-    if snapshot.author.xian_profile_url:
-        links.append({"label": "Xian", "href": snapshot.author.xian_profile_url})
+    if author.website_url:
+        links.append({"label": "Website", "href": author.website_url})
+    if author.github_url:
+        links.append({"label": "GitHub", "href": author.github_url})
+    if author.xian_profile_url:
+        links.append({"label": "Xian", "href": author.xian_profile_url})
     return links
 
 
@@ -792,8 +722,8 @@ def _serialize_available_versions(snapshot: ContractDetailSnapshot) -> list[Vers
                 snapshot.slug,
                 semantic_version=None if version.is_latest_public else version.semantic_version,
             ),
-            "status_label": _status_label(version.status),
-            "status_color_scheme": _status_color_scheme(version.status),
+            "status_label": publication_status_label(version.status),
+            "status_color_scheme": publication_status_color_scheme(version.status),
             "published_label": format_contract_calendar_date(version.published_at),
             "is_selected": version.semantic_version == snapshot.selected_version,
             "is_latest_public": version.is_latest_public,
@@ -805,10 +735,10 @@ def _serialize_available_versions(snapshot: ContractDetailSnapshot) -> list[Vers
 def _serialize_lint_findings(snapshot: ContractDetailSnapshot) -> list[LintFindingPayload]:
     return [
         {
-            "severity_label": _format_lint_finding_severity(finding.severity),
-            "severity_color_scheme": _lint_finding_color_scheme(finding.severity),
+            "severity_label": lint_severity_label(finding.severity),
+            "severity_color_scheme": lint_finding_color_scheme(finding.severity),
             "message": finding.message,
-            "location_label": _format_lint_finding_location(finding.line, finding.column),
+            "location_label": lint_finding_location(finding.line, finding.column),
         }
         for finding in snapshot.selected_version_lint.findings
     ]
@@ -825,27 +755,10 @@ def _serialize_related_contracts(
             "contract_name": relation.contract_name,
             "short_summary": relation.short_summary,
             "author_label": relation.author_name,
-            "primary_category_label": relation.primary_category_name or "Uncategorized",
             "latest_version_label": relation.latest_version_label,
         }
         for relation in relations
     ]
-
-
-def _status_label(status: PublicationStatus | None) -> str:
-    if status is None:
-        return "Pending"
-    return status.value.replace("_", " ").title()
-
-
-def _status_color_scheme(status: PublicationStatus | None) -> str:
-    if status is PublicationStatus.PUBLISHED:
-        return "grass"
-    if status in {PublicationStatus.DEPRECATED, PublicationStatus.ARCHIVED}:
-        return "orange"
-    if status is PublicationStatus.DRAFT:
-        return "gray"
-    return "gray"
 
 
 def _author_initials(value: str) -> str:
@@ -867,53 +780,10 @@ def _format_line_count(line_count: int) -> str:
     return f"{line_count} lines"
 
 
-def _format_version_count_label(version_count: int) -> str:
-    if version_count == 1:
-        return "1 public version"
-    return f"{version_count} public versions"
-
-
-def _format_related_contract_count_label(relation_count: int) -> str:
-    if relation_count == 1:
-        return "1 public link"
-    return f"{relation_count} public links"
-
-
-def _format_relation_group_count_label(relation_count: int, *, direction: str) -> str:
-    noun = "link" if relation_count == 1 else "links"
-    return f"{relation_count} {direction} {noun}"
-
-
 def _format_total_stars_label(star_count: int) -> str:
     if star_count == 1:
         return "1 total star"
     return f"{star_count} total stars"
-
-
-def _lint_status_label(status: LintStatus | None) -> str:
-    if status is LintStatus.PASS:
-        return "Pass"
-    if status is LintStatus.WARN:
-        return "Warn"
-    if status is LintStatus.FAIL:
-        return "Fail"
-    return "Unavailable"
-
-
-def _lint_status_color_scheme(status: LintStatus | None) -> str:
-    if status is LintStatus.PASS:
-        return "grass"
-    if status is LintStatus.WARN:
-        return "orange"
-    if status is LintStatus.FAIL:
-        return "tomato"
-    return "gray"
-
-
-def _format_lint_issue_count_label(issue_count: int) -> str:
-    if issue_count == 1:
-        return "1 issue"
-    return f"{issue_count} issues"
 
 
 def _format_lint_error_count_label(error_count: int) -> str:
@@ -965,27 +835,6 @@ def _format_removed_lines_label(line_count: int) -> str:
     return f"-{line_count} lines removed"
 
 
-def _format_line_delta_label(line_delta: int) -> str:
-    if line_delta == 0:
-        return "No line delta"
-
-    noun = "line" if abs(line_delta) == 1 else "lines"
-    sign = "+" if line_delta > 0 else ""
-    return f"{sign}{line_delta} {noun} net"
-
-
-def _format_hunk_count_label(hunk_count: int) -> str:
-    if hunk_count == 1:
-        return "1 hunk"
-    return f"{hunk_count} hunks"
-
-
-def _format_context_lines_label(line_count: int) -> str:
-    if line_count == 1:
-        return "1 context line"
-    return f"{line_count} context lines"
-
-
 def _build_source_download_filename(
     *,
     contract_name: str,
@@ -1030,30 +879,6 @@ def _build_optimistic_rating_aggregate(
 
     running_total = (average_rating or 0.0) * rating_count
     return (running_total - previous_score + submitted_score) / rating_count, rating_count
-
-
-def _format_lint_finding_severity(severity: str) -> str:
-    normalized = severity.lower().strip()
-    if normalized in {"error", "fatal"}:
-        return "Error"
-    if normalized in {"warn", "warning"}:
-        return "Warning"
-    return "Info"
-
-
-def _lint_finding_color_scheme(severity: str) -> str:
-    normalized = severity.lower().strip()
-    if normalized in {"error", "fatal"}:
-        return "tomato"
-    if normalized in {"warn", "warning"}:
-        return "orange"
-    return "gray"
-
-
-def _format_lint_finding_location(line: int | None, column: int | None) -> str:
-    if line is None or column is None or line <= 0 or column <= 0:
-        return "General finding"
-    return f"Line {line}, Column {column}"
 
 
 __all__ = ["ContractDetailState"]

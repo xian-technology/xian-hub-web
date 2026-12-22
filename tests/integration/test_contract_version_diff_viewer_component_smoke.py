@@ -61,9 +61,6 @@ def test_contract_version_diff_viewer_renders_unified_diff_metrics_and_code_bloc
         has_diff_content=True,
         added_lines_label="+2 lines added",
         removed_lines_label="-1 line removed",
-        line_delta_label="+1 line net",
-        hunk_count_label="1 hunk",
-        context_lines_label="3 context lines",
         unified_diff=(
             "--- v1.1.0\n"
             "+++ v1.2.0\n"
@@ -80,15 +77,10 @@ def test_contract_version_diff_viewer_renders_unified_diff_metrics_and_code_bloc
 
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"contract-version-diff-viewer"' in rendered["props"]
-    assert "Version diff" in rendered_text
-    assert "Change viewer" in rendered_text
-    assert "Previous visible release" in rendered_text
-    assert "Current selection" in rendered_text
     assert "1.1.0" in rendered_text
     assert "1.2.0" in rendered_text
     assert "+2 lines added" in rendered_text
     assert "-1 line removed" in rendered_text
-    assert "Unified diff" in rendered_text
     assert any('language:"diff"' in prop for prop in rendered_props)
     assert any("showLineNumbers:true" in prop for prop in rendered_props)
 
@@ -101,12 +93,9 @@ def test_contract_version_diff_viewer_renders_initial_release_empty_state() -> N
         has_diff_content=False,
         added_lines_label="+0 lines added",
         removed_lines_label="-0 lines removed",
-        line_delta_label="No line delta",
-        hunk_count_label="0 hunks",
-        context_lines_label="3 context lines",
         unified_diff="",
     ).render()
     rendered_text = _rendered_text(rendered)
 
-    assert "Initial public release" in rendered_text
-    assert "is the first visible release for this contract" in " ".join(rendered_text)
+    assert "First public release" in rendered_text
+    assert "has no earlier public version to compare with" in " ".join(rendered_text)

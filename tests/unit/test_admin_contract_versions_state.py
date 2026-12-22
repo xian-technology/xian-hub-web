@@ -33,15 +33,17 @@ from contracting_hub.services.contract_versions import (
 )
 from contracting_hub.states.admin_contract_versions import (
     AdminContractVersionManagerState,
-    _format_lint_finding_location,
-    _format_lint_severity_label,
-    _lint_finding_color_scheme,
-    _lint_status_color_scheme,
-    _lint_status_label,
-    _publication_status_color_scheme,
-    _publication_status_label,
     _serialize_lint_finding,
     _serialize_version_row,
+)
+from contracting_hub.states.status_badges import (
+    lint_finding_color_scheme,
+    lint_finding_location,
+    lint_severity_label,
+    lint_status_color_scheme,
+    lint_status_label,
+    publication_status_color_scheme,
+    publication_status_label,
 )
 
 
@@ -218,13 +220,11 @@ def test_admin_contract_versions_state_load_page_applies_snapshot_and_auth_shell
     assert state.page_heading == "Manage versions for Escrow"
     assert state.page_intro.startswith("Add immutable source snapshots")
     assert state.has_public_detail is True
-    assert state.has_relation_manager is True
     assert state.has_version_history is True
     assert state.version_count_label == "2 saved versions"
     assert state.contract_status_label == "Published"
     assert state.contract_status_color_scheme == "grass"
     assert state.latest_public_version_label == "1.0.0"
-    assert state.latest_saved_version_label == "1.1.0"
     assert state.metadata_edit_href == "/admin/contracts/escrow/edit"
     assert state.relations_href == "/admin/contracts/escrow/relations"
     assert state.version_rows[0]["status_label"] == "Draft"
@@ -247,7 +247,6 @@ def test_admin_contract_versions_state_computed_properties_cover_fallbacks_and_l
     assert state.preview_publish_hint == (
         "Run a preview before publishing so lint and diff feedback match the current source."
     )
-    assert state.source_line_count_label == "0 lines"
 
     state.current_user_email = "admin@example.com"
     assert state.current_identity_label == "admin@example.com"
@@ -271,7 +270,6 @@ def test_admin_contract_versions_state_computed_properties_cover_fallbacks_and_l
     state.preview_ready = True
     state.preview_lint_has_report = True
     state.preview_lint_status_label = "Fail"
-    state.preview_lint_issue_count = 1
     state.preview_lint_error_count = 1
     state.preview_lint_warning_count = 2
     state.preview_lint_info_count = 1
@@ -282,14 +280,10 @@ def test_admin_contract_versions_state_computed_properties_cover_fallbacks_and_l
     state.preview_diff_unified_text = "  diff body  "
     state.preview_diff_added_lines = 1
     state.preview_diff_removed_lines = 2
-    state.preview_diff_line_delta = -1
-    state.preview_diff_hunk_count = 1
-    state.preview_diff_context_lines = 2
     state.source_code_value = "line one\nline two"
 
     assert state.has_preview_lint_findings is True
     assert state.has_preview_diff_content is True
-    assert state.preview_lint_issue_count_label == "1 issue"
     assert state.preview_lint_error_count_label == "1 error"
     assert state.preview_lint_warning_count_label == "2 warnings"
     assert state.preview_lint_info_count_label == "1 info note"
@@ -299,10 +293,6 @@ def test_admin_contract_versions_state_computed_properties_cover_fallbacks_and_l
     )
     assert state.preview_diff_added_lines_label == "+1 line added"
     assert state.preview_diff_removed_lines_label == "-2 lines removed"
-    assert state.preview_diff_line_delta_label == "-1 net lines"
-    assert state.preview_diff_hunk_count_label == "1 diff hunk"
-    assert state.preview_diff_context_lines_label == "2 context lines"
-    assert state.source_line_count_label == "2 lines"
 
     state.preview_lint_unavailable_message = "Linting unavailable."
     assert state.preview_lint_summary_copy == "Linting unavailable."
@@ -317,9 +307,6 @@ def test_admin_contract_versions_state_computed_properties_cover_fallbacks_and_l
     state.preview_can_publish = True
     state.preview_diff_added_lines = 3
     state.preview_diff_removed_lines = 1
-    state.preview_diff_line_delta = 4
-    state.preview_diff_hunk_count = 2
-    state.preview_diff_context_lines = 1
     state.source_code_value = "single line"
 
     assert state.preview_lint_summary_copy == (
@@ -328,13 +315,6 @@ def test_admin_contract_versions_state_computed_properties_cover_fallbacks_and_l
     assert state.preview_publish_hint == "This preview can be published immediately."
     assert state.preview_diff_added_lines_label == "+3 lines added"
     assert state.preview_diff_removed_lines_label == "-1 line removed"
-    assert state.preview_diff_line_delta_label == "+4 net lines"
-    assert state.preview_diff_hunk_count_label == "2 diff hunks"
-    assert state.preview_diff_context_lines_label == "1 context line"
-    assert state.source_line_count_label == "1 line"
-
-    state.preview_diff_line_delta = 0
-    assert state.preview_diff_line_delta_label == "0 net lines"
 
 
 def test_admin_contract_versions_state_sync_setters_logout_and_cookie_resolution(
@@ -537,7 +517,6 @@ def test_admin_contract_versions_state_run_preview_applies_preview_and_maps_erro
     assert state.preview_lint_has_report is True
     assert state.preview_lint_status_label == "Warn"
     assert state.preview_lint_status_color_scheme == "orange"
-    assert state.preview_lint_issue_count == 3
     assert state.preview_lint_error_count == 1
     assert state.preview_lint_warning_count == 1
     assert state.preview_lint_info_count == 1
@@ -549,9 +528,6 @@ def test_admin_contract_versions_state_run_preview_applies_preview_and_maps_erro
     assert state.preview_diff_has_changes is True
     assert state.preview_diff_added_lines == 4
     assert state.preview_diff_removed_lines == 2
-    assert state.preview_diff_line_delta == 2
-    assert state.preview_diff_hunk_count == 2
-    assert state.preview_diff_context_lines == 1
     assert state.has_preview_diff_content is True
 
     state._apply_service_error(
@@ -712,23 +688,24 @@ def test_admin_contract_versions_state_helper_serializers_and_formatters() -> No
     assert serialized_row["previous_version_label"] == "Initial release"
     assert serialized_row["has_public_detail"] is False
 
-    assert serialized_finding["severity_label"] == "Fatal"
+    assert serialized_finding["severity_label"] == "Error"
     assert serialized_finding["severity_color_scheme"] == "tomato"
-    assert serialized_finding["location_label"] == "Location unavailable"
+    assert serialized_finding["location_label"] == "General finding"
     assert serialized_finding["message"] == "No export found."
 
-    assert _publication_status_label(None) == "Pending"
-    assert _publication_status_color_scheme(PublicationStatus.PUBLISHED) == "grass"
-    assert _publication_status_color_scheme(PublicationStatus.ARCHIVED) == "orange"
-    assert _publication_status_color_scheme(PublicationStatus.DRAFT) == "gray"
-    assert _lint_status_label(LintStatus.PASS) == "Pass"
-    assert _lint_status_label(LintStatus.FAIL) == "Fail"
-    assert _lint_status_color_scheme(LintStatus.WARN) == "orange"
-    assert _lint_status_color_scheme(None) == "gray"
-    assert _format_lint_severity_label(" warn ") == "Warning"
-    assert _format_lint_severity_label("  ") == "Issue"
-    assert _lint_finding_color_scheme("warning") == "orange"
-    assert _lint_finding_color_scheme("info") == "gray"
-    assert _format_lint_finding_location(None, None) == "Location unavailable"
-    assert _format_lint_finding_location(4, None) == "Line 4"
-    assert _format_lint_finding_location(4, 2) == "Line 4, Column 2"
+    assert publication_status_label(None) == "Pending"
+    assert publication_status_color_scheme(PublicationStatus.PUBLISHED) == "grass"
+    assert publication_status_color_scheme(PublicationStatus.ARCHIVED) == "orange"
+    assert publication_status_color_scheme(PublicationStatus.DRAFT) == "gray"
+    assert lint_status_label(LintStatus.PASS) == "Pass"
+    assert lint_status_label(LintStatus.FAIL) == "Fail"
+    assert lint_status_color_scheme(LintStatus.WARN) == "orange"
+    assert lint_status_color_scheme(None) == "gray"
+    assert lint_severity_label(" warn ") == "Warning"
+    assert lint_severity_label("  ") == "Info"
+    assert lint_finding_color_scheme("warning") == "orange"
+    assert lint_finding_color_scheme("info") == "gray"
+    assert lint_finding_location(None, None) == "General finding"
+    assert lint_finding_location(4, None) == "Line 4"
+    assert lint_finding_location(0, 0) == "General finding"
+    assert lint_finding_location(4, 2) == "Line 4, Column 2"

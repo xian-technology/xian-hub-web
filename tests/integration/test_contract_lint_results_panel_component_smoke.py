@@ -55,12 +55,10 @@ def _collect_props(node: dict[str, object]) -> list[str]:
 
 def test_contract_lint_results_panel_renders_summary_and_detailed_findings() -> None:
     rendered = contract_lint_results_panel(
-        selected_version="1.2.0",
         has_lint_report=True,
         lint_status_label="Warn",
         lint_status_color_scheme="orange",
         lint_summary_copy="Non-blocking lint warnings were detected for this public release.",
-        issue_count_label="2 issues",
         error_count_label="0 errors",
         warning_count_label="1 warning",
         info_count_label="1 info note",
@@ -88,12 +86,8 @@ def test_contract_lint_results_panel_renders_summary_and_detailed_findings() -> 
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"contract-lint-results-panel"' in rendered["props"]
     assert "Lint results" in rendered_text
-    assert "Quality checks" in rendered_text
-    assert "1.2.0" in rendered_text
-    assert "Warn" in rendered_text
-    assert "2 issues" in rendered_text
+    assert "Warn" in rendered_repr
     assert "1 warning" in rendered_text
-    assert "Detailed findings" in rendered_text
     assert "Prefer explicit timeout docs for claim paths." in rendered_repr
     assert "Line 12, Column 4" in rendered_repr
     assert any("data-testid" in prop for prop in rendered_props)
@@ -101,12 +95,10 @@ def test_contract_lint_results_panel_renders_summary_and_detailed_findings() -> 
 
 def test_contract_lint_results_panel_renders_unavailable_state_without_report() -> None:
     rendered = contract_lint_results_panel(
-        selected_version="1.0.0",
         has_lint_report=False,
         lint_status_label="Unavailable",
         lint_status_color_scheme="gray",
         lint_summary_copy="Lint metadata is unavailable for this public release.",
-        issue_count_label="0 issues",
         error_count_label="0 errors",
         warning_count_label="0 warnings",
         info_count_label="0 info notes",
@@ -116,4 +108,4 @@ def test_contract_lint_results_panel_renders_unavailable_state_without_report() 
     rendered_text = _rendered_text(rendered)
 
     assert "Lint report unavailable" in rendered_text
-    assert "does not currently expose stored lint metadata" in " ".join(rendered_text)
+    assert "This version has no stored lint results." in " ".join(rendered_text)

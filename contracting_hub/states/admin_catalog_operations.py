@@ -8,7 +8,7 @@ import reflex as rx
 
 from contracting_hub.config import get_settings
 from contracting_hub.database import session_scope
-from contracting_hub.models import PublicationStatus, User
+from contracting_hub.models import User
 from contracting_hub.services.admin_catalog_operations import (
     AdminAuditLogInspectionEntry,
     AdminCatalogOperationsError,
@@ -24,6 +24,7 @@ from contracting_hub.services.admin_catalog_operations import (
 )
 from contracting_hub.services.auth import AuthServiceError, logout_user, resolve_current_user
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME
+from contracting_hub.states.status_badges import publication_status_color_scheme
 from contracting_hub.utils.meta import HOME_ROUTE
 
 _SETTINGS = get_settings()
@@ -106,9 +107,6 @@ class AdminCatalogOperationsState(rx.State):
     category_sort_order_error: str = ""
     featured_success_message: str = ""
     featured_error_message: str = ""
-    category_count_label: str = "0 categories"
-    featured_count_label: str = "0 featured contracts"
-    audit_log_count_label: str = "0 recent audit entries"
     category_rows: list[AdminCategoryRowPayload] = []
     featured_contract_rows: list[AdminFeaturedContractRowPayload] = []
     audit_log_rows: list[AdminAuditLogRowPayload] = []
@@ -362,9 +360,6 @@ class AdminCatalogOperationsState(rx.State):
         )
 
     def _apply_snapshot(self, snapshot: AdminCatalogOperationsSnapshot) -> None:
-        self.category_count_label = _category_count_label(len(snapshot.categories))
-        self.featured_count_label = _featured_count_label(snapshot.featured_contracts)
-        self.audit_log_count_label = _audit_log_count_label(len(snapshot.audit_logs))
         self.category_rows = [_serialize_category_row(entry) for entry in snapshot.categories]
         self.featured_contract_rows = [
             _serialize_featured_contract_row(entry) for entry in snapshot.featured_contracts
@@ -465,7 +460,7 @@ def _serialize_featured_contract_row(
         "categories_label": entry.categories_label,
         "latest_public_version": entry.latest_public_version,
         "status_label": entry.status_label,
-        "status_color_scheme": _publication_status_color_scheme(entry.status),
+        "status_color_scheme": publication_status_color_scheme(entry.status),
         "is_featured": is_featured,
         "featured_label": "Featured" if is_featured else "Not featured",
         "toggle_label": "Remove spotlight" if is_featured else "Feature contract",
@@ -490,38 +485,10 @@ def _serialize_audit_log_row(entry: AdminAuditLogInspectionEntry) -> AdminAuditL
     }
 
 
-def _category_count_label(count: int) -> str:
-    if count == 1:
-        return "1 category"
-    return f"{count} categories"
-
-
-def _featured_count_label(entries: tuple[AdminFeaturedContractEntry, ...]) -> str:
-    featured_count = sum(1 for entry in entries if entry.is_featured)
-    if featured_count == 1:
-        return "1 featured contract"
-    return f"{featured_count} featured contracts"
-
-
-def _audit_log_count_label(count: int) -> str:
-    if count == 1:
-        return "1 recent audit entry"
-    return f"{count} recent audit entries"
-
-
 def _linked_contract_count_label(count: int) -> str:
     if count == 1:
         return "1 linked contract"
     return f"{count} linked contracts"
-
-
-def _publication_status_color_scheme(status_value: str) -> str:
-    normalized_status = PublicationStatus(status_value)
-    if normalized_status is PublicationStatus.PUBLISHED:
-        return "grass"
-    if normalized_status in {PublicationStatus.DEPRECATED, PublicationStatus.ARCHIVED}:
-        return "orange"
-    return "gray"
 
 
 __all__ = ["AdminCatalogOperationsState"]

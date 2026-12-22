@@ -89,13 +89,9 @@ def test_load_page_populates_leaderboard_state_from_snapshot(monkeypatch) -> Non
     state.load_page()
 
     assert state.selected_sort == "weighted_rating"
-    assert state.selected_sort_label == "Top rated"
     assert state.selected_timeframe == "recent"
     assert state.activity_window_label == "Last 90 days"
     assert state.developer_count_label == "1 developer"
-    assert state.leaderboard_context == (
-        "Showing 1 ranked developers sorted by top rated for the recent window view."
-    )
     assert state.leaderboard_entries[0]["profile_href"] == "/developers/alice"
     assert state.leaderboard_entries[0]["contracts_label"] == "Recent contracts"
 
@@ -109,8 +105,6 @@ def test_state_defaults_cover_empty_leaderboard_branches() -> None:
     state = _build_state()
 
     assert state.has_entries is False
-    assert "most starred" in state.page_intro
-    assert "all time" in state.page_intro
 
     state._apply_snapshot(
         build_empty_public_developer_leaderboard_snapshot(
@@ -121,10 +115,5 @@ def test_state_defaults_cover_empty_leaderboard_branches() -> None:
     )
 
     assert state.has_entries is False
-    assert state.selected_sort_label == "Recent activity"
-    assert state.selected_timeframe_label == "Recent window"
     assert state.selected_window_days == "180"
     assert state.developer_count_label == "0 developers"
-    assert state.leaderboard_context == (
-        "Publish public contracts to start ranking developers on this board."
-    )

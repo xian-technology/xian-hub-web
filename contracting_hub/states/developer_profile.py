@@ -12,7 +12,7 @@ from contracting_hub.services.developer_profiles import (
     load_public_developer_profile_snapshot_safe,
 )
 from contracting_hub.utils import build_contract_rating_display, format_contract_calendar_date
-from contracting_hub.utils.meta import BROWSE_ROUTE, build_contract_detail_path
+from contracting_hub.utils.meta import build_contract_detail_path
 
 
 class DeveloperProfileLinkPayload(TypedDict):
@@ -62,7 +62,6 @@ class DeveloperProfileState(rx.State):
     activity_window_label: str = "Last 30 days"
     authored_contract_count_label: str = "0 public contracts"
     authored_contracts: list[DeveloperProfileContractPayload] = []
-    browse_href: str = BROWSE_ROUTE
 
     @rx.var
     def is_loading(self) -> bool:
@@ -102,15 +101,6 @@ class DeveloperProfileState(rx.State):
         if self.developer_username:
             return f"@{self.developer_username}"
         return "Developer profile"
-
-    @rx.var
-    def page_intro(self) -> str:
-        """Return the current shell intro copy for the public profile route."""
-        if self.is_missing:
-            return "This developer profile is not available on the public catalog."
-        if self.bio:
-            return self.bio
-        return "Published authorship signals and public contract releases for this Xian developer."
 
     @rx.var
     def profile_secondary(self) -> str:
@@ -166,7 +156,6 @@ class DeveloperProfileState(rx.State):
             len(snapshot.authored_contracts)
         )
         self.authored_contracts = _serialize_authored_contracts(snapshot.authored_contracts)
-        self.browse_href = BROWSE_ROUTE
 
     def _apply_missing(self, snapshot: PublicDeveloperProfileSnapshot) -> None:
         self.load_state = "missing"
@@ -185,7 +174,6 @@ class DeveloperProfileState(rx.State):
         self.activity_window_label = _format_activity_window_label(snapshot.activity_window_days)
         self.authored_contract_count_label = "0 public contracts"
         self.authored_contracts = []
-        self.browse_href = BROWSE_ROUTE
 
 
 def _serialize_profile_links(

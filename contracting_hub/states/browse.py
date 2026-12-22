@@ -71,11 +71,9 @@ class BrowseState(rx.State):
     selected_category: str = ""
     selected_tag: str = ""
     selected_sort: str = "featured"
-    selected_sort_label: str = "Featured"
     current_page: int = 1
     total_pages: int = 1
     total_results: int = 0
-    result_count_label: str = "0 contracts"
     result_window_label: str = "No contracts match the current browse state."
     empty_state_body: str = (
         "Try a different search term or clear one of the active filters to widen the catalog."
@@ -166,11 +164,9 @@ class BrowseState(rx.State):
         self.selected_category = snapshot.category_slug or ""
         self.selected_tag = snapshot.tag or ""
         self.selected_sort = snapshot.sort.value
-        self.selected_sort_label = _sort_label(snapshot.sort.value)
         self.current_page = snapshot.current_page
         self.total_pages = snapshot.total_pages
         self.total_results = snapshot.total_results
-        self.result_count_label = _result_count_label(snapshot.total_results)
         self.result_window_label = _result_window_label(snapshot)
         self.empty_state_body = _empty_state_body(snapshot)
         self.result_cards = [_serialize_summary(summary) for summary in snapshot.results]
@@ -269,10 +265,6 @@ def _serialize_active_filters(snapshot: ContractBrowseSnapshot) -> list[BrowseAc
     return filters
 
 
-def _result_count_label(total_results: int) -> str:
-    return "1 contract" if total_results == 1 else f"{total_results} contracts"
-
-
 def _result_window_label(snapshot: ContractBrowseSnapshot) -> str:
     if snapshot.total_results == 0:
         return "No contracts match the current browse state."
@@ -295,12 +287,6 @@ def _visible_page_numbers(current_page: int, total_pages: int) -> list[int]:
     end_page = min(total_pages, start_page + 4)
     start_page = max(1, end_page - 4)
     return list(range(start_page, end_page + 1))
-
-
-def _sort_label(sort_value: str) -> str:
-    if sort_value == "relevance":
-        return "Best match"
-    return sort_value.replace("_", " ").title()
 
 
 __all__ = ["BrowseState"]

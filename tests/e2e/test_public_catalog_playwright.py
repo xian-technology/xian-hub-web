@@ -26,7 +26,7 @@ def test_anonymous_users_can_browse_search_and_filter_contracts(
     filters.locator('select[name="category"]').select_option("tooling")
     filters.locator('select[name="tag"]').select_option("utilities")
     filters.locator('select[name="sort"]').select_option("alphabetical")
-    filters.get_by_role("button", name="Apply filters").click()
+    filters.get_by_role("button", name="Search").click()
 
     expect(browse_cards).to_have_count(1)
     expect(browse_cards.first).to_contain_text("Escrow Toolkit")
@@ -57,7 +57,6 @@ def test_browse_filter_can_be_submitted_before_a_server_round_trip(
         const sort = form.elements.namedItem('sort');
         sort.value = 'alphabetical';
         sort.dispatchEvent(new Event('change', { bubbles: true }));
-        form.requestSubmit();
     }""")
 
     expect(page).to_have_url(f"{live_server_url}/browse?sort=alphabetical")
@@ -99,9 +98,9 @@ def test_anonymous_users_can_open_contract_detail_switch_versions_and_view_diffs
     expect(detail_header).to_be_visible()
     expect(detail_header).to_contain_text("Escrow")
     expect(detail_header).to_contain_text("con_escrow")
-    expect(version_history).to_contain_text("2.0.0")
-    expect(version_history).to_contain_text("1.0.0")
+    expect(source_viewer).to_contain_text("released escrow")
 
+    page.get_by_role("tab", name="Changes").click()
     expect(diff_viewer).to_be_visible()
     expect(diff_viewer).to_contain_text("2.0.0")
     expect(diff_viewer).to_contain_text("1.0.0")
@@ -109,28 +108,32 @@ def test_anonymous_users_can_open_contract_detail_switch_versions_and_view_diffs
     expect(diff_viewer).to_contain_text("legacy escrow")
     expect(diff_viewer).not_to_contain_text("draft escrow")
 
+    page.get_by_role("tab", name="Versions").click()
+    expect(version_history).to_contain_text("2.0.0")
     version_history.locator("a").filter(has_text="1.0.0").click()
 
     expect(page).to_have_url(f"{live_server_url}/contracts/escrow?version=1.0.0")
+    expect(version_history).to_contain_text("Release notes for 1.0.0")
+    page.get_by_role("tab", name="Source").click()
     expect(source_viewer).to_contain_text("legacy escrow")
-    expect(version_history).to_contain_text("Historical release")
-    expect(diff_viewer).to_contain_text("Initial public release")
+    page.get_by_role("tab", name="Changes").click()
+    expect(diff_viewer).to_contain_text("First public release")
 
 
 def test_package_search_and_pinned_navigation(page: Page, live_server_url: str):
     page.goto(live_server_url)
     catalog = page.get_by_test_id("package-catalog")
-    expect(catalog.get_by_text("Payments", exact=True)).to_be_visible()
+    expect(catalog.get_by_role("heading", name="Payments")).to_be_visible()
     catalog.get_by_label("Search packages").fill("con_escrow")
-    catalog.get_by_label("Package type").select_option("product")
+    catalog.get_by_role("radio", name="Product").check(force=True)
     catalog.get_by_role("button", name="Search").click()
     expect(page).to_have_url(f"{live_server_url}/?kind=product&query=con_escrow")
-    catalog.get_by_text("Payments", exact=True).click()
+    catalog.get_by_role("heading", name="Payments").click()
     expect(page).to_have_url(f"{live_server_url}/packages/payments?version=3.0.0")
     page.reload()
     page.get_by_text("con_escrow", exact=True).click()
     expect(page).to_have_url(f"{live_server_url}/contracts/escrow?version=2.0.0")
-    page.get_by_text("View package release").click()
+    page.get_by_role("link", name="View release").click()
     expect(page.get_by_text("con_escrow", exact=True)).to_be_visible()
     page.goto(f"{live_server_url}/packages/payments?version=9.9.9")
     expect(page.get_by_text("Package release not found")).to_be_visible()

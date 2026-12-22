@@ -252,7 +252,7 @@ managed database operations than a single-server SQLite deployment provides.
 
 - `contracting_hub/` — Reflex app:
   - `app.py`, `contracting_hub.py` — app assembly and route registration.
-  - `config.py`, `theme.py` — runtime settings, design tokens.
+  - `config.py`, `theme.py` — runtime settings, Radix theme and stylesheet list.
   - `pages/`, `components/`, `states/` — route-level pages, reusable UI,
     state machines.
   - `models/` — SQLModel schema definitions.
@@ -264,7 +264,8 @@ managed database operations than a single-server SQLite deployment provides.
   - `utils/` — helpers and shared metadata.
 - `tests/` — `unit/`, `integration/`, `e2e/` (Playwright).
 - `migrations/` — Alembic migration scripts.
-- `assets/` — static CSS and public assets.
+- `assets/` — `hub.css` (design tokens, layout, light and dark themes,
+  animations), self-hosted fonts and the favicon.
 - `uploads/`, `uploaded_files/` — runtime upload areas.
 - `rxconfig.py` — Reflex runtime configuration.
 - `pyproject.toml`, `uv.lock`, `alembic.ini` — packaging, dependency

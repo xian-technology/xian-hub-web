@@ -22,6 +22,7 @@ from contracting_hub.services.admin_contract_editor import (
 )
 from contracting_hub.services.auth import AuthServiceError, logout_user, resolve_current_user
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME
+from contracting_hub.states.status_badges import publication_status_color_scheme
 from contracting_hub.utils.meta import (
     HOME_ROUTE,
     build_admin_contract_edit_path,
@@ -70,6 +71,7 @@ class AdminContractEditorState(rx.State):
     editor_contract_id: int | None = None
     editing_contract_slug: str = ""
     contract_status_label: str = "Draft"
+    contract_status_color_scheme: str = "gray"
     latest_public_version_label: str = "No public version yet"
     public_detail_href: str = ""
     versions_href: str = ""
@@ -184,27 +186,9 @@ class AdminContractEditorState(rx.State):
         return bool(self.public_detail_href)
 
     @rx.var
-    def has_version_manager(self) -> bool:
-        """Return whether the current editor should link to version management."""
-        return bool(self.versions_href)
-
-    @rx.var
-    def has_relation_manager(self) -> bool:
-        """Return whether the current editor should link to relation management."""
-        return bool(self.relations_href)
-
-    @rx.var
     def has_categories(self) -> bool:
         """Return whether taxonomy options are available."""
         return bool(self.category_options)
-
-    @rx.var
-    def secondary_category_count_label(self) -> str:
-        """Return a compact summary of selected secondary categories."""
-        count = sum(1 for option in self.category_options if option["is_secondary_selected"])
-        if count == 1:
-            return "1 secondary category"
-        return f"{count} secondary categories"
 
     @rx.var
     def show_missing_contract_state(self) -> bool:
@@ -438,6 +422,7 @@ class AdminContractEditorState(rx.State):
         self.editor_contract_id = snapshot.contract_id
         self.editing_contract_slug = snapshot.slug
         self.contract_status_label = snapshot.status.value.title()
+        self.contract_status_color_scheme = publication_status_color_scheme(snapshot.status)
         self.latest_public_version_label = snapshot.latest_public_version or "No public version yet"
         self.public_detail_href = snapshot.public_detail_href or ""
         self.versions_href = (

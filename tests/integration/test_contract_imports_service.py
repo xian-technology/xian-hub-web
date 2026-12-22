@@ -410,7 +410,7 @@ def test_catalog_pins_complete_public_releases_and_downloads(tmp_path):
         assert detail(session, "xian-dex", "missing") is None
         release = detail(session, "xian-dex", "0.1.0")
         assert [item["name"] for item in release["items"]] == ["con_pairs", "con_dex"]
-        assert release["items"][1]["deployment"] == "Optional"
+        assert release["items"][1]["optional"] is True
         assert release["items"][0]["href"].endswith("?version=0.1.0")
         assert len(release["versions"]) == 2
         with ZipFile(io.BytesIO(download(session, "xian-dex", "0.1.0"))) as archive:

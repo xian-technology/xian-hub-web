@@ -171,7 +171,6 @@ def test_admin_contract_editor_state_category_selection_updates_flags() -> None:
     assert state.category_options[1]["is_primary_selected"] is True
     assert state.category_options[1]["is_secondary_selected"] is False
     assert state.category_options[2]["is_secondary_selected"] is True
-    assert state.secondary_category_count_label == "1 secondary category"
 
 
 def test_admin_contract_editor_state_computed_values_setters_and_logout(monkeypatch) -> None:

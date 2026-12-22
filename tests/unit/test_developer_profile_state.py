@@ -129,18 +129,15 @@ def test_state_derived_properties_cover_default_bio_and_missing_branches() -> No
     assert state.has_profile_links is False
     assert state.has_authored_contracts is False
     assert state.page_title == "Developer profile"
-    assert "Published authorship signals" in state.page_intro
     assert state.profile_secondary == "Public developer"
     assert state.avatar_fallback == "PD"
 
     state.load_state = "missing"
     state.developer_username = "placeholder"
     assert state.is_missing is True
-    assert state.page_intro == "This developer profile is not available on the public catalog."
 
     state.load_state = "ready"
     state.bio = "Builds reusable treasury flows."
-    assert state.page_intro == "Builds reusable treasury flows."
 
     state.display_name = ""
     state.developer_username = ""

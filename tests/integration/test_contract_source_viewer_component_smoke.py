@@ -68,9 +68,6 @@ def test_contract_source_viewer_renders_python_code_actions_and_line_numbers() -
 
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"contract-source-viewer"' in rendered["props"]
-    assert "Contract source" in rendered_text
-    assert "Python viewer" in rendered_text
-    assert "Python" in rendered_text
     assert "1.2.0" in rendered_text
     assert "2 lines" in rendered_text
     assert "Copy code" in rendered_text

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 import reflex as rx
@@ -106,13 +105,6 @@ class ProfileSettingsState(rx.State):
     def has_avatar(self) -> bool:
         """Return whether the current profile has a stored avatar."""
         return bool(self.avatar_storage_key)
-
-    @rx.var
-    def avatar_filename_label(self) -> str:
-        """Return the current stored avatar filename."""
-        if not self.avatar_storage_key:
-            return "No avatar on file"
-        return Path(self.avatar_storage_key).name
 
     @rx.var
     def avatar_fallback(self) -> str:

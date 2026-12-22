@@ -1,549 +1,103 @@
-"""Public contract-detail page."""
+"""Public contract-detail page: the source first, everything about it one tab away."""
 
 from __future__ import annotations
 
 import reflex as rx
 
 from contracting_hub.components import (
-    ContractCardMetric,
     app_shell,
-    contract_detail_header,
     contract_lint_results_panel,
     contract_metadata_badge,
-    contract_rating_summary,
     contract_related_contracts,
     contract_source_viewer,
     contract_version_diff_viewer,
     contract_version_history,
-    page_section,
+    page_loading_state,
+    status_badge,
+)
+from contracting_hub.components.primitives import (
+    avatar,
+    breadcrumbs,
+    empty_state,
+    fact,
+    facts,
+    link_button,
+    message_banner,
 )
 from contracting_hub.states import AuthState, ContractDetailState
-from contracting_hub.utils.meta import CONTRACT_DETAIL_ROUTE
+from contracting_hub.utils.meta import BROWSE_ROUTE, CONTRACT_DETAIL_ROUTE
 
 ROUTE = CONTRACT_DETAIL_ROUTE
 ON_LOAD = [AuthState.sync_auth_state, ContractDetailState.load_page]
 
 
-def _status_badge(label, color_scheme) -> rx.Component:
-    return rx.badge(
-        label,
-        radius="full",
-        variant="soft",
-        color_scheme=color_scheme,
-        padding_x="0.85rem",
-        padding_y="0.35rem",
-    )
+def _status_unless_published(label: rx.Var, color_scheme: rx.Var) -> rx.Component:
+    """Published is what visitors expect here, so only an exception earns a badge."""
+    return rx.cond(label != "Published", status_badge(label, color_scheme))
 
 
-def _header_badges() -> rx.Component:
-    return rx.flex(
-        contract_metadata_badge(ContractDetailState.primary_category_label, tone="category"),
-        _status_badge(
-            ContractDetailState.contract_status_label,
-            ContractDetailState.contract_status_color_scheme,
+def _header() -> rx.Component:
+    state = ContractDetailState
+    return rx.el.header(
+        breadcrumbs(rx.link("Contracts", href=BROWSE_ROUTE), state.display_name),
+        rx.el.div(
+            rx.el.h1(state.display_name, class_name="hub-page-title"),
+            rx.el.code(state.contract_name, class_name="hub-chip mono"),
+            _status_unless_published(
+                state.contract_status_label, state.contract_status_color_scheme
+            ),
+            rx.cond(state.featured, contract_metadata_badge("Featured")),
+            class_name="hub-row",
         ),
-        _status_badge(
-            ContractDetailState.version_status_label,
-            ContractDetailState.version_status_color_scheme,
-        ),
+        rx.el.p(state.short_summary, class_name="hub-lead"),
         rx.cond(
-            ContractDetailState.featured,
-            contract_metadata_badge("Featured", tone="featured"),
+            state.long_description != state.short_summary,
+            rx.el.p(state.long_description, max_width="46rem", white_space="pre-wrap"),
         ),
-        rx.cond(
-            ContractDetailState.has_network,
-            _status_badge(ContractDetailState.network_label, "gray"),
+        rx.el.div(
+            rx.el.span(
+                "Version ",
+                rx.el.b(state.version_label, class_name="hub-mono"),
+                _status_unless_published(
+                    state.version_status_label, state.version_status_color_scheme
+                ),
+            ),
+            rx.el.span("Published ", state.published_label),
+            rx.el.span(rx.icon("star", size=15), state.star_total_label),
+            rx.el.span(
+                state.rating_headline,
+                rx.cond(state.rating_empty, "", rx.fragment(" · ", state.rating_detail)),
+            ),
+            class_name="hub-meta",
         ),
-        rx.cond(
-            ContractDetailState.has_license,
-            _status_badge(ContractDetailState.license_label, "gray"),
-        ),
-        wrap="wrap",
-        gap="var(--hub-space-2)",
-    )
-
-
-def _taxonomy() -> rx.Component:
-    return rx.vstack(
-        rx.vstack(
-            rx.text(
-                "Categories",
-                font_size="0.75rem",
-                font_weight="600",
-                text_transform="uppercase",
-                letter_spacing="0.08em",
-                color="var(--hub-color-text-muted)",
-            ),
-            rx.flex(
-                rx.foreach(
-                    ContractDetailState.category_labels,
-                    lambda category: contract_metadata_badge(category, tone="category"),
-                ),
-                wrap="wrap",
-                gap="var(--hub-space-2)",
-                width="100%",
-            ),
-            align="start",
-            gap="var(--hub-space-2)",
-            width="100%",
-        ),
-        rx.cond(
-            ContractDetailState.has_tags,
-            rx.vstack(
-                rx.text(
-                    "Tags",
-                    font_size="0.75rem",
-                    font_weight="600",
-                    text_transform="uppercase",
-                    letter_spacing="0.08em",
-                    color="var(--hub-color-text-muted)",
-                ),
-                rx.flex(
-                    rx.foreach(
-                        ContractDetailState.tag_labels,
-                        lambda tag: contract_metadata_badge(tag, tone="neutral"),
-                    ),
-                    wrap="wrap",
-                    gap="var(--hub-space-2)",
-                    width="100%",
-                ),
-                align="start",
-                gap="var(--hub-space-2)",
-                width="100%",
-            ),
-        ),
-        align="start",
-        gap="var(--hub-space-4)",
-        width="100%",
-    )
-
-
-def _author_panel() -> rx.Component:
-    return rx.box(
-        rx.vstack(
-            rx.text(
-                "Author",
-                font_size="0.75rem",
-                font_weight="600",
-                text_transform="uppercase",
-                letter_spacing="0.08em",
-                color="var(--hub-color-text-muted)",
-            ),
-            rx.hstack(
-                rx.box(
-                    ContractDetailState.author_initials,
-                    width="3rem",
-                    height="3rem",
-                    display="flex",
-                    align_items="center",
-                    justify_content="center",
-                    border_radius="999px",
-                    border="1px solid rgba(124, 93, 37, 0.18)",
-                    background=(
-                        "linear-gradient(135deg, rgba(233, 208, 156, 0.45) 0%, "
-                        "rgba(255, 242, 213, 0.92) 100%)"
-                    ),
-                    color="var(--hub-color-accent-strong)",
-                    font_family="var(--hub-font-display)",
-                    font_weight="700",
-                    flex_shrink="0",
-                ),
-                rx.vstack(
-                    rx.text(
-                        ContractDetailState.author_name,
-                        font_weight="600",
-                        color="var(--hub-color-text)",
-                    ),
-                    rx.cond(
-                        ContractDetailState.has_author_secondary,
-                        rx.text(
-                            ContractDetailState.author_secondary,
-                            color="var(--hub-color-text-muted)",
-                            font_size="0.9rem",
-                        ),
-                    ),
-                    align="start",
-                    spacing="1",
-                ),
-                align="center",
-                gap="var(--hub-space-3)",
-                width="100%",
-            ),
-            rx.cond(
-                ContractDetailState.has_author_bio,
-                rx.text(
-                    ContractDetailState.author_bio,
-                    color="var(--hub-color-text-muted)",
-                ),
-            ),
-            rx.cond(
-                ContractDetailState.has_author_profile_href,
-                rx.link(
-                    "View developer profile",
-                    href=ContractDetailState.author_profile_href,
-                    color="var(--hub-color-accent-strong)",
-                    text_decoration="underline",
-                ),
-            ),
-            rx.cond(
-                ContractDetailState.has_author_links,
-                rx.flex(
-                    rx.foreach(
-                        ContractDetailState.author_links,
-                        lambda link: rx.link(
-                            link["label"],
-                            href=link["href"],
-                            target="_blank",
-                            rel="noopener noreferrer",
-                            color="var(--hub-color-accent-strong)",
-                            text_decoration="underline",
-                        ),
-                    ),
-                    wrap="wrap",
-                    gap="var(--hub-space-3)",
-                    width="100%",
-                ),
-            ),
-            align="start",
-            gap="var(--hub-space-4)",
-            width="100%",
-        ),
-        width="100%",
-        padding="var(--hub-space-5)",
-        border="1px solid rgba(124, 93, 37, 0.14)",
-        border_radius="var(--hub-radius-md)",
-        background="rgba(255, 248, 236, 0.76)",
-    )
-
-
-def _feedback_banner(message, *, tone: str, test_id: str) -> rx.Component:
-    color = "tomato" if tone == "error" else "var(--hub-color-accent-strong)"
-    border = (
-        "1px solid rgba(191, 61, 48, 0.22)"
-        if tone == "error"
-        else "1px solid rgba(142, 89, 30, 0.22)"
-    )
-    background = "rgba(255, 244, 242, 0.95)" if tone == "error" else "rgba(255, 249, 239, 0.96)"
-    return rx.cond(
-        message != "",
-        rx.box(
-            rx.text(
-                message,
-                color=color,
-                font_weight="600",
-            ),
-            width="100%",
-            padding="0.9rem 1rem",
-            border=border,
-            border_radius="var(--hub-radius-md)",
-            background=background,
-            custom_attrs={
-                "aria-live": "polite" if tone == "success" else "assertive",
-                "data-testid": test_id,
-                "role": "status" if tone == "success" else "alert",
-            },
-        ),
-    )
-
-
-def _star_button() -> rx.Component:
-    starred_button = rx.button(
-        ContractDetailState.star_button_label,
-        id="contract-star-toggle",
-        type="button",
-        size="3",
-        variant="solid",
-        color_scheme="bronze",
-        on_click=ContractDetailState.toggle_star,
-        disabled=ContractDetailState.star_pending,
-        custom_attrs={"aria-pressed": True, "data-testid": "contract-star-toggle"},
-    )
-    default_button = rx.button(
-        ContractDetailState.star_button_label,
-        id="contract-star-toggle",
-        type="button",
-        size="3",
-        variant="soft",
-        color_scheme="gray",
-        on_click=ContractDetailState.toggle_star,
-        disabled=ContractDetailState.star_pending,
-        custom_attrs={"aria-pressed": False, "data-testid": "contract-star-toggle"},
-    )
-    return rx.cond(
-        ContractDetailState.starred_by_current_user,
-        starred_button,
-        default_button,
-    )
-
-
-def _rating_button(score: int) -> rx.Component:
-    selected_button = rx.button(
-        str(score),
-        type="button",
-        size="2",
-        variant="solid",
-        color_scheme="bronze",
-        on_click=ContractDetailState.submit_rating(score),
-        disabled=ContractDetailState.rating_pending,
-        custom_attrs={
-            "aria-label": f"Rate {score} out of 5",
-            "aria-pressed": True,
-            "data-testid": f"contract-rating-option-{score}",
-        },
-    )
-    unselected_button = rx.button(
-        str(score),
-        type="button",
-        size="2",
-        variant="soft",
-        color_scheme="gray",
-        on_click=ContractDetailState.submit_rating(score),
-        disabled=ContractDetailState.rating_pending,
-        custom_attrs={
-            "aria-label": f"Rate {score} out of 5",
-            "aria-pressed": False,
-            "data-testid": f"contract-rating-option-{score}",
-        },
-    )
-    return rx.cond(
-        ContractDetailState.current_user_rating_score == score,
-        selected_button,
-        unselected_button,
-    )
-
-
-def _engagement_panel() -> rx.Component:
-    return rx.box(
-        rx.vstack(
-            rx.vstack(
-                rx.text(
-                    "Engagement",
-                    font_size="0.75rem",
-                    font_weight="600",
-                    text_transform="uppercase",
-                    letter_spacing="0.08em",
-                    color="var(--hub-color-text-muted)",
-                ),
-                rx.text(
-                    "Save this release or rate it inline without leaving the detail page.",
-                    color="var(--hub-color-text-muted)",
-                    font_size="0.92rem",
-                ),
-                align="start",
-                gap="var(--hub-space-2)",
-                width="100%",
-            ),
-            _feedback_banner(
-                ContractDetailState.engagement_success_message,
-                tone="success",
-                test_id="contract-engagement-success",
-            ),
-            _feedback_banner(
-                ContractDetailState.engagement_error_message,
-                tone="error",
-                test_id="contract-engagement-error",
-            ),
-            rx.cond(
-                ContractDetailState.engagement_login_prompt_message != "",
-                _feedback_banner(
-                    ContractDetailState.engagement_login_prompt_message,
-                    tone="success",
-                    test_id="contract-engagement-login-prompt",
-                ),
-            ),
-            rx.box(
-                rx.vstack(
-                    _star_button(),
-                    rx.text(
-                        ContractDetailState.star_button_helper,
-                        color="var(--hub-color-text)",
-                        font_weight="500",
-                    ),
-                    rx.text(
-                        ContractDetailState.star_total_label,
-                        color="var(--hub-color-text-muted)",
-                        font_size="0.9rem",
-                    ),
-                    align="start",
-                    gap="var(--hub-space-2)",
-                    width="100%",
-                ),
-                width="100%",
-                padding="var(--hub-space-4)",
-                border="1px solid rgba(124, 93, 37, 0.14)",
-                border_radius="var(--hub-radius-md)",
-                background="rgba(255, 252, 246, 0.84)",
-            ),
-            rx.box(
-                rx.el.fieldset(
-                    rx.el.legend(
-                        "Rate this release",
-                        font_weight="600",
-                        color="var(--hub-color-text)",
-                    ),
-                    rx.vstack(
-                        rx.flex(
-                            _rating_button(1),
-                            _rating_button(2),
-                            _rating_button(3),
-                            _rating_button(4),
-                            _rating_button(5),
-                            wrap="wrap",
-                            gap="var(--hub-space-2)",
-                            width="100%",
-                        ),
-                        rx.cond(
-                            ContractDetailState.is_authenticated,
-                            rx.text(
-                                ContractDetailState.current_user_rating_label,
-                                color="var(--hub-color-text-muted)",
-                                font_size="0.9rem",
-                            ),
-                            rx.text(
-                                ContractDetailState.engagement_login_copy,
-                                color="var(--hub-color-text-muted)",
-                                font_size="0.9rem",
-                            ),
-                        ),
-                        align="start",
-                        gap="var(--hub-space-3)",
-                        width="100%",
-                    ),
-                    style={
-                        "border": "none",
-                        "margin": "0",
-                        "minWidth": "0",
-                        "padding": "0",
-                        "width": "100%",
-                    },
-                ),
-                width="100%",
-                padding="var(--hub-space-4)",
-                border="1px solid rgba(124, 93, 37, 0.14)",
-                border_radius="var(--hub-radius-md)",
-                background="rgba(255, 252, 246, 0.84)",
-            ),
-            rx.cond(
-                ContractDetailState.is_authenticated,
-                rx.fragment(),
-                rx.button(
-                    "Log in to engage",
-                    type="button",
-                    size="3",
-                    variant="soft",
-                    color_scheme="bronze",
-                    on_click=ContractDetailState.begin_engagement_login,
-                    custom_attrs={"data-testid": "contract-engagement-login"},
-                ),
-            ),
-            align="start",
-            gap="var(--hub-space-4)",
-            width="100%",
-        ),
-        width="100%",
-        padding="var(--hub-space-5)",
-        border="1px solid rgba(124, 93, 37, 0.14)",
-        border_radius="var(--hub-radius-md)",
-        background="rgba(255, 248, 236, 0.82)",
-        custom_attrs={"data-testid": "contract-engagement-panel"},
-    )
-
-
-def _header_actions() -> rx.Component:
-    return rx.vstack(
-        rx.text(
-            "Primary actions",
-            font_size="0.75rem",
-            font_weight="600",
-            text_transform="uppercase",
-            letter_spacing="0.08em",
-            color="var(--hub-color-text-muted)",
-        ),
-        rx.flex(
-            rx.cond(
-                ContractDetailState.playground_href != "",
-                rx.link(
-                    rx.button("Open in Playground", size="3", color_scheme="bronze"),
-                    href=ContractDetailState.playground_href,
-                    target="_blank",
-                    rel="noopener noreferrer",
-                    text_decoration="none",
-                    custom_attrs={"data-testid": "contract-playground-link"},
-                ),
-            ),
-            rx.cond(
-                ContractDetailState.package_href != "",
-                rx.link("View package release", href=ContractDetailState.package_href),
-            ),
-            rx.link(
-                rx.button("Browse contracts", size="3", variant="soft"),
-                href=ContractDetailState.browse_href,
-                text_decoration="none",
-            ),
-            rx.cond(
-                ContractDetailState.has_documentation_url,
-                rx.link(
-                    rx.button("Documentation", size="3", variant="soft"),
-                    href=ContractDetailState.documentation_url,
-                    target="_blank",
-                    rel="noopener noreferrer",
-                    text_decoration="none",
-                ),
-            ),
-            rx.cond(
-                ContractDetailState.has_source_repository_url,
-                rx.link(
-                    rx.button("Source repo", size="3", variant="soft"),
-                    href=ContractDetailState.source_repository_url,
-                    target="_blank",
-                    rel="noopener noreferrer",
-                    text_decoration="none",
-                ),
-            ),
-            wrap="wrap",
-            gap="var(--hub-space-3)",
-            width="100%",
-        ),
-        rx.cond(
-            ContractDetailState.playground_error != "",
-            rx.text(ContractDetailState.playground_error, color="tomato", role="alert"),
-        ),
-        _engagement_panel(),
-        align="start",
-        gap="var(--hub-space-4)",
-        width=rx.breakpoints(initial="100%", lg="auto"),
-    )
-
-
-def _detail_metrics() -> tuple[ContractCardMetric, ...]:
-    return (
-        ContractCardMetric("Version", ContractDetailState.version_label),
-        ContractCardMetric("Updated", ContractDetailState.updated_label),
-        ContractCardMetric("Stars", ContractDetailState.star_count),
-        ContractCardMetric(
-            "Rating",
-            contract_rating_summary(
-                headline=ContractDetailState.rating_headline,
-                detail=ContractDetailState.rating_detail,
-                empty=ContractDetailState.rating_empty,
-            ),
-        ),
-    )
-
-
-def _detail_header() -> rx.Component:
-    return contract_detail_header(
-        badges=_header_badges(),
-        context_label=ContractDetailState.header_context_label,
-        display_name=ContractDetailState.display_name,
-        contract_name=ContractDetailState.contract_name,
-        short_summary=ContractDetailState.short_summary,
-        long_description=ContractDetailState.long_description,
-        taxonomy=_taxonomy(),
-        metrics=_detail_metrics(),
-        author_panel=_author_panel(),
-        actions=_header_actions(),
+        class_name="hub-stack",
+        style={"--hub-gap": ".9rem"},
         custom_attrs={"data-testid": "contract-detail-header"},
+    )
+
+
+def _tab(label: str, value: str, *extra: rx.Component | object) -> rx.Component:
+    return rx.tabs.trigger(label, *extra, value=value, class_name="hub-tab")
+
+
+def _views() -> rx.Component:
+    state = ContractDetailState
+    return rx.tabs.root(
+        rx.tabs.list(
+            _tab("Source", "source"),
+            _tab("Changes", "changes"),
+            _tab("Lint", "lint"),
+            _tab("Versions", "versions"),
+            _tab("Related", "related"),
+        ),
+        rx.tabs.content(_source_viewer(), value="source"),
+        rx.tabs.content(_diff_viewer(), value="changes"),
+        rx.tabs.content(_lint_results_panel(), value="lint"),
+        rx.tabs.content(_version_history(), value="versions"),
+        rx.tabs.content(_related_contracts(), value="related"),
+        value=state.view,
+        on_change=state.show_view,
+        min_width="0",
     )
 
 
@@ -567,9 +121,6 @@ def _diff_viewer() -> rx.Component:
         has_diff_content=ContractDetailState.has_selected_version_diff_content,
         added_lines_label=ContractDetailState.selected_version_diff_added_lines_label,
         removed_lines_label=ContractDetailState.selected_version_diff_removed_lines_label,
-        line_delta_label=ContractDetailState.selected_version_diff_line_delta_label,
-        hunk_count_label=ContractDetailState.selected_version_diff_hunk_count_label,
-        context_lines_label=ContractDetailState.selected_version_diff_context_lines_label,
         unified_diff=ContractDetailState.selected_version_diff_unified_text,
         custom_attrs={"data-testid": "contract-version-diff-viewer"},
     )
@@ -577,12 +128,10 @@ def _diff_viewer() -> rx.Component:
 
 def _lint_results_panel() -> rx.Component:
     return contract_lint_results_panel(
-        selected_version=ContractDetailState.version_label,
         has_lint_report=ContractDetailState.selected_version_has_lint_report,
         lint_status_label=ContractDetailState.selected_version_lint_status_label,
         lint_status_color_scheme=ContractDetailState.selected_version_lint_status_color_scheme,
         lint_summary_copy=ContractDetailState.selected_version_lint_summary_copy,
-        issue_count_label=ContractDetailState.selected_version_lint_issue_count_label,
         error_count_label=ContractDetailState.selected_version_lint_error_count_label,
         warning_count_label=ContractDetailState.selected_version_lint_warning_count_label,
         info_count_label=ContractDetailState.selected_version_lint_info_count_label,
@@ -595,10 +144,7 @@ def _lint_results_panel() -> rx.Component:
 def _version_history() -> rx.Component:
     return contract_version_history(
         versions=ContractDetailState.available_versions,
-        version_count_label=ContractDetailState.version_count_label,
         selected_version=ContractDetailState.version_label,
-        selected_version_status_label=ContractDetailState.version_status_label,
-        selected_version_status_color_scheme=ContractDetailState.version_status_color_scheme,
         selected_version_published_label=ContractDetailState.published_label,
         selected_version_changelog=ContractDetailState.selected_version_changelog,
         has_selected_version_changelog=ContractDetailState.has_selected_version_changelog,
@@ -607,11 +153,8 @@ def _version_history() -> rx.Component:
     )
 
 
-def _related_contracts_section() -> rx.Component:
+def _related_contracts() -> rx.Component:
     return contract_related_contracts(
-        total_count_label=ContractDetailState.related_contract_count_label,
-        outgoing_count_label=ContractDetailState.outgoing_related_contract_count_label,
-        incoming_count_label=ContractDetailState.incoming_related_contract_count_label,
         outgoing_relations=ContractDetailState.outgoing_related_contracts,
         incoming_relations=ContractDetailState.incoming_related_contracts,
         has_outgoing_relations=ContractDetailState.has_outgoing_related_contracts,
@@ -620,80 +163,235 @@ def _related_contracts_section() -> rx.Component:
     )
 
 
-def _loading_state() -> rx.Component:
-    return page_section(
-        rx.vstack(
-            rx.heading(
-                "Loading contract details...",
-                size="5",
-                font_family="var(--hub-font-display)",
-                color="var(--hub-color-text)",
+def _playground_action() -> rx.Component:
+    return rx.fragment(
+        rx.cond(
+            ContractDetailState.playground_href != "",
+            link_button(
+                "Open in Playground",
+                ContractDetailState.playground_href,
+                icon="play",
+                primary=True,
+                external=True,
+                custom_attrs={"data-testid": "contract-playground-link"},
             ),
-            rx.text(
-                "The contract header is being prepared from the current route.",
-                color="var(--hub-color-text-muted)",
-            ),
-            align="start",
-            gap="var(--hub-space-3)",
-            width="100%",
         ),
-        custom_attrs={"data-testid": "contract-detail-loading"},
+        rx.cond(
+            ContractDetailState.playground_error != "",
+            rx.el.p(ContractDetailState.playground_error, class_name="hub-field-error"),
+        ),
+    )
+
+
+def _star_button() -> rx.Component:
+    return rx.el.button(
+        rx.icon("star", size=17),
+        rx.cond(ContractDetailState.starred_by_current_user, "Starred", "Star contract"),
+        id="contract-star-toggle",
+        type="button",
+        class_name="hub-button",
+        on_click=ContractDetailState.toggle_star,
+        disabled=ContractDetailState.star_pending,
+        custom_attrs={
+            "aria-pressed": ContractDetailState.starred_by_current_user,
+            "data-testid": "contract-star-toggle",
+        },
+    )
+
+
+def _rating_button(score: int) -> rx.Component:
+    chosen = ContractDetailState.current_user_rating_score.to(int)
+    return rx.el.button(
+        rx.icon("star", size=22),
+        type="button",
+        class_name=rx.cond(chosen >= score, "on", ""),
+        on_click=ContractDetailState.submit_rating(score),
+        disabled=ContractDetailState.rating_pending,
+        custom_attrs={
+            "aria-label": f"Rate {score} out of 5",
+            "aria-pressed": chosen == score,
+            "data-testid": f"contract-rating-option-{score}",
+        },
+    )
+
+
+def _rating() -> rx.Component:
+    return rx.el.div(
+        rx.el.fieldset(
+            rx.el.legend("Rate this contract", class_name="hub-visually-hidden"),
+            *[_rating_button(score) for score in range(1, 6)],
+            class_name="hub-rating",
+        ),
+        rx.el.p(
+            ContractDetailState.current_user_rating_label,
+            class_name="hub-small hub-muted",
+            text_align="center",
+            custom_attrs={"aria-live": "polite"},
+        ),
+    )
+
+
+def _login_prompt() -> rx.Component:
+    return rx.fragment(
+        rx.el.p(ContractDetailState.engagement_login_copy, class_name="hub-small hub-muted"),
+        rx.el.button(
+            "Log in to star and rate",
+            type="button",
+            class_name="hub-button",
+            on_click=ContractDetailState.begin_engagement_login,
+            custom_attrs={"data-testid": "contract-engagement-login"},
+        ),
+    )
+
+
+def _engagement_panel() -> rx.Component:
+    state = ContractDetailState
+    return rx.el.section(
+        rx.cond(state.is_authenticated, rx.fragment(_star_button(), _rating()), _login_prompt()),
+        message_banner(
+            state.engagement_success_message,
+            tone="success",
+            test_id="contract-engagement-success",
+        ),
+        message_banner(
+            state.engagement_error_message, tone="error", test_id="contract-engagement-error"
+        ),
+        class_name="hub-panel hub-stack",
+        style={"--hub-gap": ".7rem"},
+        custom_attrs={"aria-label": "Star and rate", "data-testid": "contract-engagement-panel"},
+    )
+
+
+def _labels(labels: rx.Var[list[str]]) -> rx.Component:
+    return rx.el.span(
+        rx.foreach(labels, contract_metadata_badge),
+        class_name="hub-row",
+        style={"gap": ".3rem", "justifyContent": "flex-end"},
+    )
+
+
+def _fact_link(label: str, href: rx.Var[str]) -> rx.Component:
+    return rx.link(label, href=href, is_external=True, class_name="hub-text-link")
+
+
+def _facts_panel() -> rx.Component:
+    state = ContractDetailState
+    return rx.el.div(
+        facts(
+            rx.cond(
+                state.package_href != "",
+                fact(
+                    "Package",
+                    rx.link("View release", href=state.package_href, class_name="hub-text-link"),
+                ),
+            ),
+            fact("Updated", state.updated_label),
+            rx.cond(state.has_license, fact("License", state.license_label)),
+            rx.cond(state.has_network, fact("Network", state.network_label)),
+            rx.cond(
+                state.category_labels.length() > 0, fact("Category", _labels(state.category_labels))
+            ),
+            rx.cond(state.has_tags, fact("Tags", _labels(state.tag_labels))),
+            rx.cond(
+                state.has_documentation_url,
+                fact("Docs", _fact_link("Read documentation", state.documentation_url)),
+            ),
+            rx.cond(
+                state.has_source_repository_url,
+                fact("Repository", _fact_link("Open repository", state.source_repository_url)),
+            ),
+        ),
+        class_name="hub-panel",
+        style={"paddingBlock": ".6rem"},
+    )
+
+
+def _author_name() -> rx.Component:
+    state = ContractDetailState
+    return rx.cond(
+        state.has_author_profile_href,
+        rx.link(state.author_name, href=state.author_profile_href, class_name="hub-text-link"),
+        rx.el.b(state.author_name),
+    )
+
+
+def _author_panel() -> rx.Component:
+    state = ContractDetailState
+    return rx.el.section(
+        rx.el.div(
+            avatar(state.author_initials, size="2.6rem"),
+            rx.el.div(
+                rx.el.div(_author_name()),
+                rx.el.span(state.author_secondary, class_name="hub-small hub-muted"),
+            ),
+            class_name="hub-person",
+        ),
+        rx.cond(state.has_author_bio, rx.el.p(state.author_bio, class_name="hub-small hub-muted")),
+        rx.cond(
+            state.has_author_links,
+            rx.el.div(
+                rx.foreach(
+                    state.author_links, lambda link: _fact_link(link["label"], link["href"])
+                ),
+                class_name="hub-row hub-small",
+            ),
+        ),
+        class_name="hub-panel hub-stack",
+        style={"--hub-gap": ".8rem"},
+        custom_attrs={"aria-label": "Author"},
+    )
+
+
+def _contract() -> rx.Component:
+    return rx.el.div(
+        _header(),
+        rx.el.div(
+            _views(),
+            rx.el.aside(
+                _playground_action(),
+                _engagement_panel(),
+                _facts_panel(),
+                _author_panel(),
+                class_name="hub-side",
+                custom_attrs={"aria-label": "Contract actions and facts"},
+            ),
+            class_name="hub-detail",
+        ),
+        class_name="hub-stack",
     )
 
 
 def _missing_state() -> rx.Component:
-    return page_section(
-        rx.vstack(
-            rx.heading(
-                "Contract not found",
-                size="5",
-                font_family="var(--hub-font-display)",
-                color="var(--hub-color-text)",
-            ),
-            rx.text(
-                "This slug does not resolve to a published contract in the public catalog.",
-                color="var(--hub-color-text-muted)",
-                max_width="34rem",
-            ),
-            rx.link(
-                rx.button("Browse published contracts", size="3", variant="solid"),
-                href=ContractDetailState.browse_href,
-                text_decoration="none",
-            ),
-            align="start",
-            gap="var(--hub-space-4)",
-            width="100%",
+    return rx.box(
+        empty_state(
+            "Contract not found",
+            "It may be unpublished, or the address may be wrong.",
+            link_button("Browse contracts", BROWSE_ROUTE, primary=True),
         ),
         custom_attrs={"data-testid": "contract-detail-missing"},
     )
 
 
 def index() -> rx.Component:
-    """Render the public contract detail shell and header surface."""
+    """Render the public contract page."""
     return app_shell(
         rx.box(
             rx.cond(
                 ContractDetailState.is_ready,
-                rx.vstack(
-                    _detail_header(),
-                    _related_contracts_section(),
-                    _version_history(),
-                    _lint_results_panel(),
-                    _diff_viewer(),
-                    _source_viewer(),
-                    align="start",
-                    gap="var(--hub-space-7)",
-                    width="100%",
-                ),
+                _contract(),
                 rx.cond(
                     ContractDetailState.is_missing,
                     _missing_state(),
-                    _loading_state(),
+                    page_loading_state(
+                        title="Loading contract",
+                        body="Reading its source and versions.",
+                        test_id="contract-detail-loading",
+                    ),
                 ),
             ),
-            width="100%",
             custom_attrs={"data-testid": "contract-detail-page"},
-        )
+        ),
+        section="contracts",
     )
 
 

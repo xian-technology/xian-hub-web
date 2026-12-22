@@ -22,17 +22,6 @@ from contracting_hub.utils.meta import (
     build_developer_profile_path,
 )
 
-SORT_LABELS = {
-    "contract_count": "Most contracts",
-    "star_total": "Most starred",
-    "weighted_rating": "Top rated",
-    "recent_activity": "Recent activity",
-}
-TIMEFRAME_LABELS = {
-    "all_time": "All time",
-    "recent": "Recent window",
-}
-
 
 class DeveloperLeaderboardEntryPayload(TypedDict):
     """Serialized leaderboard-card content stored in state."""
@@ -59,14 +48,11 @@ class DeveloperLeaderboardState(rx.State):
     load_state: str = "loading"
     load_error_message: str = ""
     selected_sort: str = "star_total"
-    selected_sort_label: str = "Most starred"
     selected_timeframe: str = "all_time"
-    selected_timeframe_label: str = "All time"
     selected_window_days: str = "30"
     activity_window_label: str = "Last 30 days"
     leaderboard_entries: list[DeveloperLeaderboardEntryPayload] = []
     developer_count_label: str = "0 developers"
-    leaderboard_context: str = "No public developers are ranked yet."
     clear_filters_href: str = DEVELOPER_LEADERBOARD_ROUTE
 
     @rx.var
@@ -83,15 +69,6 @@ class DeveloperLeaderboardState(rx.State):
     def has_load_error(self) -> bool:
         """Return whether the leaderboard route failed to resolve cleanly."""
         return self.load_state == "error" and bool(self.load_error_message)
-
-    @rx.var
-    def page_intro(self) -> str:
-        """Return the current intro copy for the public leaderboard."""
-        return (
-            f"Public author rankings ordered by {self.selected_sort_label.lower()} across "
-            f"{self.selected_timeframe_label.lower()} published-contract signals. "
-            f"Recent activity metrics use the {self.activity_window_label.lower()} window."
-        )
 
     def load_page(self) -> None:
         """Load the leaderboard snapshot from the current router query params."""
@@ -139,9 +116,7 @@ class DeveloperLeaderboardState(rx.State):
 
     def _apply_snapshot(self, snapshot: PublicDeveloperLeaderboardSnapshot) -> None:
         self.selected_sort = snapshot.sort.value
-        self.selected_sort_label = _sort_label(snapshot.sort.value)
         self.selected_timeframe = snapshot.timeframe.value
-        self.selected_timeframe_label = _timeframe_label(snapshot.timeframe.value)
         self.selected_window_days = str(snapshot.activity_window_days)
         self.activity_window_label = _format_activity_window_label(snapshot.activity_window_days)
         self.leaderboard_entries = [
@@ -153,7 +128,6 @@ class DeveloperLeaderboardState(rx.State):
             for index, entry in enumerate(snapshot.entries)
         ]
         self.developer_count_label = _developer_count_label(len(snapshot.entries))
-        self.leaderboard_context = _leaderboard_context(snapshot)
         self.clear_filters_href = DEVELOPER_LEADERBOARD_ROUTE
 
 
@@ -215,32 +189,12 @@ def _recent_activity_breakdown(entry: DeveloperKPIAggregate) -> str:
     )
 
 
-def _sort_label(sort_value: str) -> str:
-    return SORT_LABELS.get(sort_value, sort_value.replace("_", " ").title())
-
-
-def _timeframe_label(timeframe_value: str) -> str:
-    return TIMEFRAME_LABELS.get(timeframe_value, timeframe_value.replace("_", " ").title())
-
-
 def _format_activity_window_label(activity_window_days: int) -> str:
     return f"Last {activity_window_days} days"
 
 
 def _developer_count_label(developer_count: int) -> str:
     return "1 developer" if developer_count == 1 else f"{developer_count} developers"
-
-
-def _leaderboard_context(snapshot: PublicDeveloperLeaderboardSnapshot) -> str:
-    if not snapshot.entries:
-        return "Publish public contracts to start ranking developers on this board."
-
-    timeframe_label = _timeframe_label(snapshot.timeframe.value).lower()
-    sort_label = _sort_label(snapshot.sort.value).lower()
-    return (
-        f"Showing {len(snapshot.entries)} ranked developers sorted by {sort_label} "
-        f"for the {timeframe_label} view."
-    )
 
 
 __all__ = ["DeveloperLeaderboardState"]

@@ -25,13 +25,16 @@ def test_users_can_register_logout_and_log_back_in(
 
     expect(page).to_have_url(f"{live_server_url}/")
     expect(session_navigation).to_contain_text("Eve Builder")
-    expect(session_navigation).to_contain_text("@eve_builder")
-    expect(session_navigation.get_by_role("button", name="Log out")).to_be_visible()
+    session_navigation.get_by_role("button", name="Account menu").click()
+    expect(page.get_by_role("menu")).to_contain_text("@eve_builder")
+    expect(page.get_by_role("menuitem", name="Profile settings")).to_be_visible()
+    expect(page.get_by_role("menuitem", name="Admin workspace")).to_have_count(0)
 
     page.goto(f"{live_server_url}/login")
     expect(page).to_have_url(f"{live_server_url}/")
 
-    session_navigation.get_by_role("button", name="Log out").click()
+    session_navigation.get_by_role("button", name="Account menu").click()
+    page.get_by_role("menuitem", name="Log out").click()
 
     expect(page).to_have_url(f"{live_server_url}/")
     expect(session_navigation).to_contain_text("Log in")
@@ -48,4 +51,3 @@ def test_users_can_register_logout_and_log_back_in(
 
     expect(page).to_have_url(f"{live_server_url}/")
     expect(session_navigation).to_contain_text("Eve Builder")
-    expect(session_navigation).to_contain_text("@eve_builder")

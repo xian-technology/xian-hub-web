@@ -18,12 +18,10 @@ def test_contract_detail_inline_engagement_supports_login_prompt_star_and_rating
 
     expect(engagement_panel).to_be_visible()
     expect(engagement_panel).to_contain_text("Log in to save favorites and rate this contract.")
-    expect(engagement_panel).to_contain_text("2 total stars")
+    expect(detail_header).to_contain_text("2 total stars")
 
-    star_toggle.click()
-    expect(engagement_panel).to_contain_text("Log in to star this contract.")
-
-    page.goto(f"{live_server_url}/register")
+    engagement_panel.get_by_role("button", name="Log in to star and rate").click()
+    page.get_by_role("link", name="Create one").click()
 
     register_form = page.locator('[data-testid="register-form"]')
     expect(register_form).to_be_visible()
@@ -39,7 +37,7 @@ def test_contract_detail_inline_engagement_supports_login_prompt_star_and_rating
 
     star_toggle.click()
     expect(engagement_panel).to_contain_text("Saved to favorites.")
-    expect(engagement_panel).to_contain_text("3 total stars")
+    expect(detail_header).to_contain_text("3 total stars")
 
     page.locator('[data-testid="contract-rating-option-4"]').click()
 

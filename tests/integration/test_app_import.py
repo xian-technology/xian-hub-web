@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import pytest
 
-from contracting_hub.components.app_shell import SHELL_PILLARS
 from contracting_hub.utils.meta import APP_NAME, HOME_TAGLINE
 
 pytestmark = pytest.mark.smoke
@@ -51,8 +50,7 @@ def _collect_props(node: dict[str, object]) -> list[str]:
 def test_app_module_exports_reflex_app(app_module: dict[str, object]) -> None:
     assert app_module["app"] is not None
     assert app_module["app"].theme is not None
-    assert app_module["app"].style["--hub-layout-max-width"] == "76rem"
-    assert app_module["app"].stylesheets
+    assert app_module["app"].stylesheets == ["/hub.css"]
 
 
 def test_home_page_uses_the_shared_shell(app_module: dict[str, object]) -> None:
@@ -67,15 +65,8 @@ def test_home_page_uses_the_shared_shell(app_module: dict[str, object]) -> None:
     assert any('"aria-label":"Primary"' in prop for prop in rendered_props)
     assert any('"aria-label":"Account"' in prop for prop in rendered_props)
     assert APP_NAME in rendered_text
-    assert HOME_TAGLINE in rendered_text
-    assert "Featured Contracts" in rendered_text
-    assert "Trending Now" in rendered_text
-    assert "Recently Updated" in rendered_text
-    assert "Recently Deployed" not in rendered_text
-    assert APP_NAME in rendered_text
+    assert HOME_TAGLINE in repr(rendered)
     assert "Xian products and smart contracts" in rendered_text
-    for pillar in SHELL_PILLARS:
-        assert pillar in rendered_text
 
 
 def test_package_discovery_and_release_routes(app_module):

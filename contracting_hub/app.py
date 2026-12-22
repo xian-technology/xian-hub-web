@@ -129,11 +129,11 @@ def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
     )
 
 
-def _load_theme_config() -> tuple[object, object, object]:
+def _load_theme_config() -> tuple[object, object]:
     """Load theme configuration after ensuring package imports are stable."""
     _ensure_project_root_on_path()
     theme_module = importlib.import_module("contracting_hub.theme")
-    return theme_module.APP_STYLE, theme_module.APP_STYLESHEETS, theme_module.APP_THEME
+    return theme_module.APP_STYLESHEETS, theme_module.APP_THEME
 
 
 def _frontend_transformer(routes: tuple[str, ...]):
@@ -143,14 +143,14 @@ def _frontend_transformer(routes: tuple[str, ...]):
 
 
 _load_data_layer()
-APP_STYLE, APP_STYLESHEETS, APP_THEME = _load_theme_config()
+APP_STYLESHEETS, APP_THEME = _load_theme_config()
 PAGES = _load_pages()
 HOME_ROUTE, index, APP_NAME, _ = PAGES[0]
 
 app = rx.App(
     theme=APP_THEME,
-    style=APP_STYLE,
     stylesheets=APP_STYLESHEETS,
+    head_components=[rx.el.link(rel="icon", href="/favicon.svg", type="image/svg+xml")],
     api_transformer=_frontend_transformer(tuple(page[0] for page in PAGES)),
 )
 for route, component, title, on_load in PAGES:

@@ -75,10 +75,7 @@ def test_contract_version_history_renders_selector_and_release_notes() -> None:
                 "is_latest_public": False,
             },
         ],
-        version_count_label="2 public versions",
         selected_version="1.2.0",
-        selected_version_status_label="Published",
-        selected_version_status_color_scheme="grass",
         selected_version_published_label="Feb 5, 2026",
         selected_version_changelog="Add settlement timeouts and clearer validation.",
         has_selected_version_changelog=True,
@@ -90,13 +87,9 @@ def test_contract_version_history_renders_selector_and_release_notes() -> None:
 
     assert rendered["name"] == "RadixThemesBox"
     assert '"data-testid":"contract-version-history"' in rendered["props"]
-    assert "Version history" in rendered_text
-    assert "Release selector" in rendered_text
-    assert "2 public versions" in rendered_text
     assert "1.2.0" in rendered_text
-    assert "Latest public" in rendered_text
-    assert "Published" in rendered_text
-    assert "Release notes" in rendered_text
+    assert "Latest" in rendered_text
+    assert "Release notes for " in rendered_text
     assert "Add settlement timeouts and clearer validation." in rendered_text
     assert any("data-testid" in prop for prop in rendered_props)
 
@@ -114,10 +107,7 @@ def test_contract_version_history_renders_empty_changelog_state() -> None:
                 "is_latest_public": True,
             }
         ],
-        version_count_label="1 public version",
         selected_version="1.0.0",
-        selected_version_status_label="Published",
-        selected_version_status_color_scheme="grass",
         selected_version_published_label="Feb 5, 2026",
         selected_version_changelog="",
         has_selected_version_changelog=False,
@@ -125,5 +115,4 @@ def test_contract_version_history_renders_empty_changelog_state() -> None:
     ).render()
     rendered_text = _rendered_text(rendered)
 
-    assert "No changelog published" in rendered_text
-    assert "This public release does not yet include release notes." in " ".join(rendered_text)
+    assert "The author published no notes for this version." in rendered_text

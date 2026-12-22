@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import reflex as rx
 
-from contracting_hub.components import (
-    app_shell,
-    contract_rating_summary,
-    page_error_state,
-    page_loading_state,
-    page_section,
+from contracting_hub.components import app_shell, page_error_state, page_loading_state
+from contracting_hub.components.primitives import (
+    SUBMIT_ON_CHANGE,
+    avatar,
+    empty_state,
+    field,
+    link_button,
+    select,
 )
-from contracting_hub.components.catalog_metric import catalog_metric
 from contracting_hub.states import AuthState, DeveloperLeaderboardState
-from contracting_hub.theme import FILTER_SELECT_STYLE
 from contracting_hub.utils.meta import DEVELOPER_LEADERBOARD_ROUTE
 
 ROUTE = DEVELOPER_LEADERBOARD_ROUTE
@@ -27,7 +27,7 @@ SORT_OPTIONS: tuple[tuple[str, str], ...] = (
 )
 TIMEFRAME_OPTIONS: tuple[tuple[str, str], ...] = (
     ("all_time", "All time"),
-    ("recent", "Recent window"),
+    ("recent", "Recent only"),
 )
 WINDOW_OPTIONS: tuple[tuple[str, str], ...] = (
     ("30", "30 days"),
@@ -37,445 +37,156 @@ WINDOW_OPTIONS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _control_field(
-    label: str,
-    control: rx.Component,
-    *,
-    control_id: str,
-    helper: str | None = None,
+def _filter_select(
+    label: str, name: str, value: rx.Var, options: tuple[tuple[str, str], ...]
 ) -> rx.Component:
-    children: list[rx.Component] = [
-        rx.el.label(
-            label,
-            html_for=control_id,
-            font_size="0.78rem",
-            font_weight="600",
-            text_transform="uppercase",
-            letter_spacing="0.08em",
-            color="var(--hub-color-text-muted)",
+    control_id = f"leaderboard-{name}"
+    return field(
+        label,
+        select(
+            *[rx.el.option(text, value=option) for option, text in options],
+            control_id=control_id,
+            name=name,
+            default_value=value,
+            custom_attrs=SUBMIT_ON_CHANGE,
         ),
-        control,
-    ]
-    if helper is not None:
-        children.append(
-            rx.text(
-                helper,
-                color="var(--hub-color-text-muted)",
-                font_size="0.85rem",
-            )
-        )
-    return rx.vstack(
-        *children,
-        align="start",
-        gap="var(--hub-space-2)",
-        width="100%",
+        control_id=control_id,
     )
 
 
 def _leaderboard_filters() -> rx.Component:
-    fieldset_style = {
-        "border": "none",
-        "margin": "0",
-        "padding": "0",
-        "minWidth": "0",
-        "width": "100%",
-    }
-    return page_section(
-        rx.vstack(
-            rx.vstack(
-                rx.badge(
-                    "Leaderboard controls",
-                    radius="full",
-                    variant="soft",
-                    color_scheme="bronze",
-                    width="fit-content",
-                ),
-                rx.heading(
-                    "Compare public Xian authors quickly.",
-                    size="5",
-                    font_family="var(--hub-font-display)",
-                    letter_spacing="-0.05em",
-                    color="var(--hub-color-text)",
-                ),
-                rx.text(
-                    (
-                        "Switch between all-time and recent windows, then rank developers by "
-                        "published contracts, stars, ratings, or recent activity."
-                    ),
-                    color="var(--hub-color-text-muted)",
-                ),
-                align="start",
-                gap="var(--hub-space-3)",
-                width="100%",
+    state = DeveloperLeaderboardState
+    return rx.box(
+        rx.form(
+            _filter_select("Rank by", "sort", state.selected_sort, SORT_OPTIONS),
+            _filter_select("Period", "timeframe", state.selected_timeframe, TIMEFRAME_OPTIONS),
+            _filter_select(
+                "Recent means the last", "window", state.selected_window_days, WINDOW_OPTIONS
             ),
-            rx.form(
-                rx.el.fieldset(
-                    rx.el.legend("Developer ranking filters", class_name="hub-visually-hidden"),
-                    rx.vstack(
-                        _control_field(
-                            "Sort by",
-                            rx.el.select(
-                                *[
-                                    rx.el.option(label, value=value)
-                                    for value, label in SORT_OPTIONS
-                                ],
-                                id="leaderboard-sort",
-                                name="sort",
-                                default_value=DeveloperLeaderboardState.selected_sort,
-                                style=FILTER_SELECT_STYLE,
-                            ),
-                            control_id="leaderboard-sort",
-                        ),
-                        _control_field(
-                            "Timeframe",
-                            rx.el.select(
-                                *[
-                                    rx.el.option(label, value=value)
-                                    for value, label in TIMEFRAME_OPTIONS
-                                ],
-                                id="leaderboard-timeframe",
-                                name="timeframe",
-                                default_value=DeveloperLeaderboardState.selected_timeframe,
-                                style=FILTER_SELECT_STYLE,
-                            ),
-                            control_id="leaderboard-timeframe",
-                        ),
-                        _control_field(
-                            "Recent window",
-                            rx.el.select(
-                                *[
-                                    rx.el.option(label, value=value)
-                                    for value, label in WINDOW_OPTIONS
-                                ],
-                                id="leaderboard-window",
-                                name="window",
-                                default_value=DeveloperLeaderboardState.selected_window_days,
-                                style=FILTER_SELECT_STYLE,
-                            ),
-                            control_id="leaderboard-window",
-                            helper=(
-                                "Used for recent filters, recent-activity ranking, "
-                                "and activity context."
-                            ),
-                        ),
-                        rx.flex(
-                            rx.button(
-                                "Apply ranking",
-                                type="submit",
-                                size="3",
-                                variant="solid",
-                                width=rx.breakpoints(initial="100%", sm="auto"),
-                            ),
-                            rx.button(
-                                "Reset",
-                                type="reset",
-                                on_click=rx.redirect(DeveloperLeaderboardState.clear_filters_href),
-                                size="3",
-                                variant="soft",
-                                width=rx.breakpoints(initial="100%", sm="auto"),
-                            ),
-                            direction=rx.breakpoints(initial="column", sm="row"),
-                            gap="var(--hub-space-3)",
-                            width="100%",
-                        ),
-                        align="start",
-                        gap="var(--hub-space-4)",
-                        width="100%",
-                    ),
-                    style=fieldset_style,
-                ),
-                on_submit=DeveloperLeaderboardState.apply_filters,
-                key=DeveloperLeaderboardState.filter_form_key,
-                width="100%",
+            rx.el.button(
+                "Reset",
+                type="reset",
+                class_name="hub-button",
+                on_click=rx.redirect(state.clear_filters_href),
             ),
-            align="start",
-            gap="var(--hub-space-5)",
-            width="100%",
+            on_submit=state.apply_filters,
+            key=state.filter_form_key,
+            class_name="hub-filters",
         ),
         custom_attrs={"data-testid": "developer-leaderboard-filters"},
-        position=rx.breakpoints(initial="static", lg="sticky"),
-        top=rx.breakpoints(initial="0", lg="5.75rem"),
     )
 
 
-def _metric_panel(label: object, value: object) -> rx.Component:
-    value_component = (
-        value
-        if isinstance(value, rx.Component)
-        else rx.text(
-            value,
-            font_size="1rem",
-            font_weight="700",
-            color="var(--hub-color-text)",
-        )
+def _metric(label: object, *value: object) -> rx.Component:
+    return rx.el.div(
+        rx.el.span(label, class_name="hub-cell-label"), rx.el.b(*value), class_name="hub-cell"
     )
-    return rx.box(
-        rx.vstack(
-            rx.text(
-                label,
-                font_size="0.72rem",
-                font_weight="600",
-                text_transform="uppercase",
-                letter_spacing="0.08em",
-                color="var(--hub-color-text-muted)",
+
+
+def _leaderboard_row(entry) -> rx.Component:
+    return rx.el.div(
+        rx.el.span(entry["rank_label"], class_name="hub-rank"),
+        rx.el.div(
+            avatar(entry["avatar_fallback"], size="2.6rem"),
+            rx.el.div(
+                rx.el.div(
+                    rx.link(
+                        entry["display_name"],
+                        href=entry["profile_href"].to(str),
+                        class_name="hub-item-link",
+                    )
+                ),
+                rx.el.span(entry["username_label"], class_name="hub-small hub-muted"),
             ),
-            value_component,
-            align="start",
-            gap="var(--hub-space-2)",
-            width="100%",
+            class_name="hub-person",
         ),
-        width="100%",
-        padding="var(--hub-space-4)",
-        border="1px solid var(--hub-color-line)",
-        border_radius="var(--hub-radius-sm)",
-        background="rgba(255, 250, 242, 0.7)",
-        class_name="hub-metric",
-    )
-
-
-def _leaderboard_card(entry) -> rx.Component:
-    return rx.box(
-        rx.vstack(
-            rx.flex(
-                rx.flex(
-                    rx.box(
-                        rx.text(
-                            entry["rank_label"],
-                            font_size="1rem",
-                            font_weight="700",
-                            color="var(--hub-color-accent-strong)",
-                        ),
-                        min_width="3.25rem",
-                        padding="0.95rem 1rem",
-                        border="1px solid rgba(124, 93, 37, 0.14)",
-                        border_radius="var(--hub-radius-md)",
-                        background="rgba(255, 248, 236, 0.9)",
-                        text_align="center",
-                        flex_shrink="0",
-                    ),
-                    rx.avatar(
-                        fallback=entry["avatar_fallback"],
-                        size="5",
-                        radius="full",
-                        color_scheme="bronze",
-                        variant="soft",
-                    ),
-                    rx.vstack(
-                        rx.link(
-                            rx.heading(
-                                entry["display_name"],
-                                size="5",
-                                font_family="var(--hub-font-display)",
-                                letter_spacing="-0.04em",
-                                color="var(--hub-color-text)",
-                            ),
-                            href=entry["profile_href"].to(str),
-                            text_decoration="none",
-                            color="inherit",
-                        ),
-                        rx.text(
-                            entry["username_label"],
-                            color="var(--hub-color-text-muted)",
-                            font_size="0.96rem",
-                        ),
-                        align="start",
-                        gap="var(--hub-space-1)",
-                        width="100%",
-                    ),
-                    align="center",
-                    gap="var(--hub-space-4)",
-                    width="100%",
-                ),
-                rx.link(
-                    rx.button("View profile", size="2", variant="soft"),
-                    href=entry["profile_href"].to(str),
-                    text_decoration="none",
-                ),
-                direction=rx.breakpoints(initial="column", lg="row"),
-                align=rx.breakpoints(initial="start", lg="center"),
-                justify="between",
-                gap="var(--hub-space-4)",
-                width="100%",
-            ),
-            rx.grid(
-                _metric_panel(entry["contracts_label"], entry["contracts_value"]),
-                _metric_panel(entry["stars_label"], entry["stars_value"]),
-                _metric_panel(
-                    "Rating",
-                    contract_rating_summary(
-                        headline=entry["rating_headline"],
-                        detail=entry["rating_detail"],
-                        empty=entry["rating_empty"],
-                    ),
-                ),
-                _metric_panel("Recent activity", entry["recent_activity_value"]),
-                columns=rx.breakpoints(initial="1", sm="2", xl="4"),
-                gap="var(--hub-space-3)",
-                width="100%",
-            ),
-            rx.text(
-                entry["recent_activity_breakdown"],
-                color="var(--hub-color-text-muted)",
-                font_size="0.9rem",
-            ),
-            align="start",
-            gap="var(--hub-space-4)",
-            width="100%",
-        ),
-        width="100%",
-        padding="var(--hub-space-5)",
-        border="1px solid var(--hub-color-line)",
-        border_radius="var(--hub-radius-md)",
-        background="rgba(255, 253, 248, 0.94)",
-        box_shadow="var(--hub-shadow-panel)",
-        class_name="hub-card",
+        rx.icon("chevron-right", size=18, class_name="hub-muted hub-board-go"),
+        _metric(entry["contracts_label"], entry["contracts_value"]),
+        _metric(entry["stars_label"], entry["stars_value"]),
+        _metric("Rating", rx.cond(entry["rating_empty"], "–", entry["rating_headline"])),
+        _metric("Recent activity", entry["recent_activity_value"]),
+        class_name="hub-board-row",
+        title=entry["recent_activity_breakdown"],
         custom_attrs={"data-testid": "developer-leaderboard-card"},
     )
 
 
-def _leaderboard_empty_state() -> rx.Component:
+def _leaderboard_head() -> rx.Component:
+    first = DeveloperLeaderboardState.leaderboard_entries[0]
+    return rx.el.div(
+        rx.el.span("Rank"),
+        rx.el.span("Developer"),
+        rx.el.span(first["contracts_label"]),
+        rx.el.span(first["stars_label"]),
+        rx.el.span("Rating"),
+        rx.el.span(DeveloperLeaderboardState.activity_window_label),
+        rx.el.span(style={"width": "18px"}),
+        class_name="hub-board-row head",
+        custom_attrs={"aria-hidden": "true"},
+    )
+
+
+def _results() -> rx.Component:
+    state = DeveloperLeaderboardState
     return rx.box(
-        rx.vstack(
-            rx.heading(
-                "No ranked developers yet",
-                size="4",
-                font_family="var(--hub-font-display)",
-                color="var(--hub-color-text)",
-            ),
-            rx.text(
-                (
-                    "Public leaderboard rows appear after developers publish contracts that "
-                    "count toward the catalog KPIs."
-                ),
-                color="var(--hub-color-text-muted)",
-                max_width="34rem",
-            ),
-            align="start",
-            gap="var(--hub-space-3)",
-            width="100%",
+        rx.el.p(
+            state.developer_count_label,
+            class_name="hub-small hub-muted",
+            style={"marginBottom": ".75rem"},
+            custom_attrs={"role": "status"},
         ),
-        width="100%",
-        padding="var(--hub-space-6)",
-        border="1px dashed var(--hub-color-line)",
-        border_radius="var(--hub-radius-md)",
-        background="rgba(255, 250, 242, 0.68)",
-        custom_attrs={"data-testid": "developer-leaderboard-empty"},
+        rx.cond(
+            state.has_entries,
+            rx.el.div(
+                _leaderboard_head(),
+                rx.foreach(state.leaderboard_entries, _leaderboard_row),
+                class_name="hub-board hub-rise",
+            ),
+            rx.box(
+                empty_state(
+                    "No ranked developers yet",
+                    "Developers appear here once they publish a public contract.",
+                ),
+                custom_attrs={"data-testid": "developer-leaderboard-empty"},
+            ),
+        ),
+        custom_attrs={"data-testid": "developer-leaderboard-results"},
     )
 
 
 def _leaderboard_results() -> rx.Component:
-    return rx.box(
-        rx.cond(
-            DeveloperLeaderboardState.is_loading,
-            page_loading_state(
-                title="Loading developer rankings",
-                body="Refreshing public author KPI totals and ranking context.",
-                test_id="developer-leaderboard-loading",
-            ),
-            rx.cond(
-                DeveloperLeaderboardState.has_load_error,
-                page_error_state(
-                    title="Leaderboard data could not be loaded",
-                    body=DeveloperLeaderboardState.load_error_message,
-                    test_id="developer-leaderboard-error",
-                    action=rx.link(
-                        rx.button("Reset leaderboard filters", size="3", variant="soft"),
-                        href=DeveloperLeaderboardState.clear_filters_href,
-                        text_decoration="none",
-                    ),
-                ),
-                page_section(
-                    rx.vstack(
-                        rx.flex(
-                            rx.vstack(
-                                rx.badge(
-                                    "Public ranking",
-                                    radius="full",
-                                    variant="soft",
-                                    color_scheme="bronze",
-                                    width="fit-content",
-                                ),
-                                rx.heading(
-                                    DeveloperLeaderboardState.developer_count_label,
-                                    size="6",
-                                    font_family="var(--hub-font-display)",
-                                    letter_spacing="-0.05em",
-                                    color="var(--hub-color-text)",
-                                ),
-                                rx.text(
-                                    DeveloperLeaderboardState.leaderboard_context,
-                                    color="var(--hub-color-text-muted)",
-                                    max_width="40rem",
-                                ),
-                                align="start",
-                                gap="var(--hub-space-3)",
-                                width="100%",
-                            ),
-                            rx.flex(
-                                catalog_metric(
-                                    "Sort",
-                                    DeveloperLeaderboardState.selected_sort_label,
-                                ),
-                                catalog_metric(
-                                    "Timeframe",
-                                    DeveloperLeaderboardState.selected_timeframe_label,
-                                ),
-                                catalog_metric(
-                                    "Recent window",
-                                    DeveloperLeaderboardState.activity_window_label,
-                                ),
-                                wrap="wrap",
-                                gap="var(--hub-space-3)",
-                                justify=rx.breakpoints(initial="start", xl="end"),
-                            ),
-                            direction=rx.breakpoints(initial="column", xl="row"),
-                            align=rx.breakpoints(initial="start", xl="center"),
-                            justify="between",
-                            gap="var(--hub-space-4)",
-                            width="100%",
-                        ),
-                        rx.cond(
-                            DeveloperLeaderboardState.has_entries,
-                            rx.vstack(
-                                rx.foreach(
-                                    DeveloperLeaderboardState.leaderboard_entries,
-                                    _leaderboard_card,
-                                ),
-                                width="100%",
-                                gap="var(--hub-space-4)",
-                            ),
-                            _leaderboard_empty_state(),
-                        ),
-                        align="start",
-                        gap="var(--hub-space-5)",
-                        width="100%",
-                    ),
-                    custom_attrs={"data-testid": "developer-leaderboard-results"},
-                ),
-            ),
+    return rx.cond(
+        DeveloperLeaderboardState.is_loading,
+        page_loading_state(
+            title="Loading developers",
+            body="Reading contracts, stars and ratings.",
+            test_id="developer-leaderboard-loading",
         ),
-        width="100%",
+        rx.cond(
+            DeveloperLeaderboardState.has_load_error,
+            page_error_state(
+                title="Developers could not be loaded",
+                body=DeveloperLeaderboardState.load_error_message,
+                test_id="developer-leaderboard-error",
+                action=link_button("Start over", DeveloperLeaderboardState.clear_filters_href),
+            ),
+            _results(),
+        ),
     )
 
 
 def index() -> rx.Component:
-    """Render the public developer leaderboard shell."""
+    """Render the public developer leaderboard."""
     return app_shell(
         rx.box(
-            rx.grid(
-                _leaderboard_filters(),
-                _leaderboard_results(),
-                columns=rx.breakpoints(initial="1", xl="20rem 1fr"),
-                gap="var(--hub-space-6)",
-                width="100%",
-                align_items="start",
-            ),
-            width="100%",
+            _leaderboard_filters(),
+            _leaderboard_results(),
+            class_name="hub-stack",
             custom_attrs={"data-testid": "developer-leaderboard-page"},
         ),
-        page_kicker="Developer leaderboard",
-        page_title="Developer Leaderboard",
-        page_intro=DeveloperLeaderboardState.page_intro,
+        page_title="Developers",
+        page_intro="The people behind the contracts, ranked by what others star and rate.",
+        section="developers",
     )
 
 
