@@ -62,8 +62,8 @@ def test_a_connection_that_guessed_too_often_must_wait_and_others_can_sign_in(
 ) -> None:
     page.goto(f"{live_server_url}/register")
     register_form = page.locator('[data-testid="register-form"]')
-    register_form.locator('input[name="username"]').fill("frank")
-    register_form.locator('input[name="email"]').fill("frank@example.com")
+    register_form.locator('input[name="username"]').fill("hank")
+    register_form.locator('input[name="email"]').fill("hank@example.com")
     register_form.locator('input[name="password"]').fill("correct horse battery staple")
     register_form.get_by_role("button", name="Create account").click()
     expect(page).to_have_url(f"{live_server_url}/")
@@ -80,10 +80,10 @@ def test_a_connection_that_guessed_too_often_must_wait_and_others_can_sign_in(
     for guess in range(MAX_CONNECTION_FAILURES):
         expect(refusal).to_have_count(0)
         sign_in(guesser, f"unknown{guess}@example.com", "wrong password")
-    sign_in(guesser, "frank@example.com", "correct horse battery staple")
+    sign_in(guesser, "hank@example.com", "correct horse battery staple")
     expect(refusal).to_be_visible()
 
     visitor = browser.new_context().new_page()
     visitor.goto(f"{live_server_url}/login")
-    sign_in(visitor, "frank@example.com", "correct horse battery staple")
+    sign_in(visitor, "hank@example.com", "correct horse battery staple")
     expect(visitor).to_have_url(f"{live_server_url}/")
