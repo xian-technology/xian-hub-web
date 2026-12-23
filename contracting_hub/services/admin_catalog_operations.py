@@ -26,6 +26,7 @@ from contracting_hub.repositories import ContractRepository
 from contracting_hub.services.auth import require_admin_user
 from contracting_hub.services.contract_search import rebuild_contract_search_document
 from contracting_hub.services.contract_versions import PUBLIC_VERSION_STATUSES
+from contracting_hub.utils.errors import FieldError
 from contracting_hub.utils.meta import build_admin_contract_edit_path, build_contract_detail_path
 
 MAX_CATEGORY_SLUG_LENGTH = 64
@@ -50,30 +51,8 @@ class AdminCatalogOperationsErrorCode(StrEnum):
     INVALID_CATEGORY_SORT_ORDER = "invalid_category_sort_order"
 
 
-class AdminCatalogOperationsError(ValueError):
+class AdminCatalogOperationsError(FieldError[AdminCatalogOperationsErrorCode]):
     """Structured service error for catalog-operations workflows."""
-
-    def __init__(
-        self,
-        code: AdminCatalogOperationsErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize one service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)

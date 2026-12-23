@@ -15,6 +15,7 @@ from contracting_hub.repositories import AuthRepository
 from contracting_hub.services.auth import AuthServiceError, AuthServiceErrorCode, normalize_username
 from contracting_hub.services.contract_search import rebuild_contract_search_document
 from contracting_hub.services.uploads import delete_managed_upload, store_avatar_upload
+from contracting_hub.utils.errors import FieldError
 
 MAX_PROFILE_DISPLAY_NAME_LENGTH = 100
 MAX_PROFILE_BIO_LENGTH = 1000
@@ -35,30 +36,8 @@ class ProfileServiceErrorCode(StrEnum):
     USER_NOT_FOUND = "user_not_found"
 
 
-class ProfileServiceError(ValueError):
+class ProfileServiceError(FieldError[ProfileServiceErrorCode]):
     """Structured service error for profile management workflows."""
-
-    def __init__(
-        self,
-        code: ProfileServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def update_profile(

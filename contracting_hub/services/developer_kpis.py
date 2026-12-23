@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from contracting_hub.repositories import DeveloperKPIRecord, DeveloperKPIRepository
 from contracting_hub.utils.dates import coerce_utc_datetime
+from contracting_hub.utils.errors import FieldError
 
 DEFAULT_DEVELOPER_ACTIVITY_WINDOW_DAYS = 30
 MAX_DEVELOPER_ACTIVITY_WINDOW_DAYS = 365
@@ -50,30 +51,8 @@ class DeveloperKPIServiceErrorCode(StrEnum):
     INVALID_TIMEFRAME = "invalid_timeframe"
 
 
-class DeveloperKPIServiceError(ValueError):
+class DeveloperKPIServiceError(FieldError[DeveloperKPIServiceErrorCode]):
     """Structured service error for developer-KPI workflows."""
-
-    def __init__(
-        self,
-        code: DeveloperKPIServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def get_developer_kpi_snapshot(

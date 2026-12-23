@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from contracting_hub.models import PublicationStatus, Rating, UserStatus
 from contracting_hub.repositories import RatingRepository
+from contracting_hub.utils.errors import FieldError
 
 MAX_CONTRACT_RATING_NOTE_LENGTH = 500
 MIN_CONTRACT_RATING_SCORE = 1
@@ -44,30 +45,8 @@ class ContractRatingServiceErrorCode(StrEnum):
     USER_NOT_FOUND = "user_not_found"
 
 
-class ContractRatingServiceError(ValueError):
+class ContractRatingServiceError(FieldError[ContractRatingServiceErrorCode]):
     """Structured service error for contract rating workflows."""
-
-    def __init__(
-        self,
-        code: ContractRatingServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def submit_contract_rating(

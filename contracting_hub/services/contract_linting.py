@@ -13,6 +13,7 @@ from contracting_hub.integrations import (
     lint_contract_source,
 )
 from contracting_hub.models import LintStatus
+from contracting_hub.utils.errors import CodedError
 
 ERROR_SEVERITIES = frozenset({"error", "fatal"})
 WARNING_SEVERITIES = frozenset({"warn", "warning"})
@@ -25,27 +26,8 @@ class ContractLintServiceErrorCode(StrEnum):
     LINTER_EXECUTION_FAILED = "linter_execution_failed"
 
 
-class ContractLintServiceError(RuntimeError):
+class ContractLintServiceError(CodedError[ContractLintServiceErrorCode], RuntimeError):
     """Structured contract lint service failure."""
-
-    def __init__(
-        self,
-        code: ContractLintServiceErrorCode,
-        message: str,
-        *,
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, Any]:
-        """Serialize the service failure for UI or API consumers."""
-        return {
-            "code": self.code.value,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True, slots=True)

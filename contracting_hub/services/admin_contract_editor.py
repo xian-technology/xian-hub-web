@@ -30,6 +30,7 @@ from contracting_hub.services.contract_metadata import (
 )
 from contracting_hub.services.contract_search import rebuild_contract_search_document
 from contracting_hub.services.contract_versions import PUBLIC_VERSION_STATUSES
+from contracting_hub.utils.errors import FieldError
 from contracting_hub.utils.meta import build_contract_detail_path
 
 MAX_CONTRACT_DISPLAY_NAME_LENGTH = 128
@@ -66,30 +67,8 @@ class AdminContractEditorServiceErrorCode(StrEnum):
     LONG_DESCRIPTION_REQUIRED = "long_description_required"
 
 
-class AdminContractEditorServiceError(ValueError):
+class AdminContractEditorServiceError(FieldError[AdminContractEditorServiceErrorCode]):
     """Structured service error for admin contract-metadata workflows."""
-
-    def __init__(
-        self,
-        code: AdminContractEditorServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)

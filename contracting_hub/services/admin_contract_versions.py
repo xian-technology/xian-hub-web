@@ -35,6 +35,7 @@ from contracting_hub.services.contract_versions import (
     normalize_version_changelog,
     validate_contract_source_code,
 )
+from contracting_hub.utils.errors import FieldError
 from contracting_hub.utils.meta import (
     build_admin_contract_edit_path,
     build_contract_detail_path,
@@ -52,30 +53,10 @@ class AdminContractVersionManagerServiceErrorCode(StrEnum):
     LINT_EXECUTION_FAILED = "lint_execution_failed"
 
 
-class AdminContractVersionManagerServiceError(ValueError):
+class AdminContractVersionManagerServiceError(
+    FieldError[AdminContractVersionManagerServiceErrorCode]
+):
     """Structured service error for admin version-manager workflows."""
-
-    def __init__(
-        self,
-        code: AdminContractVersionManagerServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)

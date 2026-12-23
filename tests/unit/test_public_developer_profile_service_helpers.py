@@ -14,7 +14,7 @@ from contracting_hub.services.developer_profiles import (
     load_public_developer_profile_snapshot_safe,
     normalize_public_developer_username,
 )
-from contracting_hub.utils.dates import coerce_utc_datetime
+from contracting_hub.utils.dates import coerce_optional_utc_datetime, coerce_utc_datetime
 from contracting_hub.utils.meta import build_developer_profile_path
 
 NOW = datetime(2026, 3, 9, 12, 0, tzinfo=timezone.utc)
@@ -168,3 +168,5 @@ def test_coerce_utc_datetime_converts_non_utc_offsets() -> None:
     )
 
     assert coerce_utc_datetime(berlin_time) == datetime(2026, 3, 9, 13, 0, tzinfo=timezone.utc)
+    assert coerce_optional_utc_datetime(datetime(2026, 3, 9, 13, 0)) == berlin_time
+    assert coerce_optional_utc_datetime(None) is None

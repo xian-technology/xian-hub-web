@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlmodel import Session
@@ -23,6 +23,7 @@ from contracting_hub.repositories.contract_packages import public_releases
 from contracting_hub.services.contract_diffs import build_contract_version_diff
 from contracting_hub.services.contract_metadata import validate_semantic_version
 from contracting_hub.services.package_catalog import release_path
+from contracting_hub.utils.dates import coerce_optional_utc_datetime
 
 
 @dataclass(frozen=True)
@@ -314,7 +315,7 @@ def load_public_contract_detail_snapshot(
         selected_version_status=selected_version.status if selected_version is not None else None,
         selected_version_source_code=selected_version.source_code if selected_version else "",
         selected_version_changelog=selected_version.changelog if selected_version else None,
-        selected_version_published_at=_coerce_utc_datetime(
+        selected_version_published_at=coerce_optional_utc_datetime(
             selected_version.published_at if selected_version is not None else None
         ),
         selected_version_is_latest_public=_version_is_latest_public(
@@ -338,7 +339,7 @@ def load_public_contract_detail_snapshot(
             detail.relations.incoming,
             direction="incoming",
         ),
-        updated_at=_coerce_utc_datetime(contract.updated_at),
+        updated_at=coerce_optional_utc_datetime(contract.updated_at),
         star_count=star_count,
         rating_count=rating_count,
         average_rating=average_rating,
@@ -610,7 +611,7 @@ def _build_contract_detail_version_summary(
     return ContractDetailVersionSummary(
         semantic_version=version.semantic_version,
         status=version.status,
-        published_at=_coerce_utc_datetime(version.published_at),
+        published_at=coerce_optional_utc_datetime(version.published_at),
         changelog=version.changelog,
         is_latest_public=_version_is_latest_public(
             version=version,
@@ -655,14 +656,6 @@ def _versions_match(left: ContractVersion, right: ContractVersion) -> bool:
     if left.id is not None and right.id is not None:
         return left.id == right.id
     return left.semantic_version == right.semantic_version
-
-
-def _coerce_utc_datetime(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 def _normalize_lint_findings(

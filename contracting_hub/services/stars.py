@@ -10,6 +10,7 @@ from sqlmodel import Session
 
 from contracting_hub.models import PublicationStatus, Star, UserStatus
 from contracting_hub.repositories import StarRepository
+from contracting_hub.utils.errors import FieldError
 
 STARABLE_CONTRACT_STATUSES: tuple[PublicationStatus, ...] = (
     PublicationStatus.PUBLISHED,
@@ -36,30 +37,8 @@ class ContractStarServiceErrorCode(StrEnum):
     USER_NOT_FOUND = "user_not_found"
 
 
-class ContractStarServiceError(ValueError):
+class ContractStarServiceError(FieldError[ContractStarServiceErrorCode]):
     """Structured service error for contract favorite workflows."""
-
-    def __init__(
-        self,
-        code: ContractStarServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def toggle_contract_star(

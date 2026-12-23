@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import TypeVar
 
 from contracting_hub.models import ContractRelationType, PublicationStatus
+from contracting_hub.utils.errors import FieldError
 
 MAX_CONTRACT_NAME_LENGTH = 64
 MAX_CONTRACT_SLUG_LENGTH = 128
@@ -36,30 +37,8 @@ class ContractMetadataValidationErrorCode(StrEnum):
     INVALID_RELATION_TYPE = "invalid_relation_type"
 
 
-class ContractMetadataValidationError(ValueError):
+class ContractMetadataValidationError(FieldError[ContractMetadataValidationErrorCode]):
     """Structured metadata validation error."""
-
-    def __init__(
-        self,
-        code: ContractMetadataValidationErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the validation failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def validate_contract_name(contract_name: str) -> str:

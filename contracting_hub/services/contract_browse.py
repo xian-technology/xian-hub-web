@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
 from math import ceil
 from urllib.parse import urlencode
@@ -18,6 +18,7 @@ from contracting_hub.services.contract_search import (
     normalize_contract_search_query,
     search_contract_catalog,
 )
+from contracting_hub.utils.dates import coerce_optional_utc_datetime
 from contracting_hub.utils.meta import BROWSE_ROUTE
 
 DEFAULT_CONTRACT_BROWSE_PAGE_SIZE = 9
@@ -494,9 +495,9 @@ def _build_contract_browse_summary(record: ContractHighlightRecord) -> ContractB
         primary_category_name=primary_category_name,
         category_names=categories,
         tag_names=tuple(contract.tags),
-        updated_at=_coerce_utc_datetime(contract.updated_at),
+        updated_at=coerce_optional_utc_datetime(contract.updated_at),
         published_at=(
-            _coerce_utc_datetime(latest_version.published_at)
+            coerce_optional_utc_datetime(latest_version.published_at)
             if latest_version is not None and latest_version.published_at is not None
             else None
         ),
@@ -506,16 +507,8 @@ def _build_contract_browse_summary(record: ContractHighlightRecord) -> ContractB
     )
 
 
-def _coerce_utc_datetime(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
-
-
 def _datetime_sort_value(value: datetime | None) -> float:
-    coerced = _coerce_utc_datetime(value)
+    coerced = coerce_optional_utc_datetime(value)
     if coerced is None:
         return 0.0
     return coerced.timestamp()

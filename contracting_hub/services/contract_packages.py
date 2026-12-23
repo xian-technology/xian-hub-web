@@ -25,6 +25,7 @@ from contracting_hub.services.contract_metadata import (
     validate_semantic_version,
 )
 from contracting_hub.services.contract_versions import PUBLIC_VERSION_STATUSES
+from contracting_hub.utils.errors import FieldError
 
 MAX_PACKAGE_DISPLAY_NAME_LENGTH = 128
 MAX_PACKAGE_SHORT_SUMMARY_LENGTH = 280
@@ -67,30 +68,8 @@ class ContractPackageServiceErrorCode(StrEnum):
     INVALID_URL = "invalid_url"
 
 
-class ContractPackageServiceError(ValueError):
+class ContractPackageServiceError(FieldError[ContractPackageServiceErrorCode]):
     """Structured service error for package release workflows."""
-
-    def __init__(
-        self,
-        code: ContractPackageServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize one service failure for UI, import jobs, or API callers."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)

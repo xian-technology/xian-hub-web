@@ -23,6 +23,7 @@ from contracting_hub.services.contract_metadata import (
     validate_semantic_version,
 )
 from contracting_hub.services.contract_search import rebuild_contract_search_document
+from contracting_hub.utils.errors import FieldError
 
 PUBLIC_VERSION_STATUSES: tuple[PublicationStatus, ...] = (
     PublicationStatus.PUBLISHED,
@@ -44,30 +45,8 @@ class ContractVersionServiceErrorCode(StrEnum):
     PREVIOUS_VERSION_NOT_FOUND = "previous_version_not_found"
 
 
-class ContractVersionServiceError(ValueError):
+class ContractVersionServiceError(FieldError[ContractVersionServiceErrorCode]):
     """Structured service error for immutable version storage workflows."""
-
-    def __init__(
-        self,
-        code: ContractVersionServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def create_contract_version(

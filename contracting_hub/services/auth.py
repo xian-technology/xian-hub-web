@@ -9,7 +9,7 @@ import hmac
 import re
 import secrets
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +23,8 @@ from contracting_hub.services.login_throttle import (
     MAX_CONNECTION_FAILURES,
     ThrottleKey,
 )
+from contracting_hub.utils.dates import coerce_utc_datetime
+from contracting_hub.utils.errors import FieldError
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,32}$")
@@ -79,30 +81,8 @@ class RouteGuardMode(StrEnum):
     ADMIN = "admin"
 
 
-class AuthServiceError(ValueError):
+class AuthServiceError(FieldError[AuthServiceErrorCode]):
     """Structured service error for auth-related workflows."""
-
-    def __init__(
-        self,
-        code: AuthServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 def hash_password(password: str) -> str:
@@ -222,7 +202,7 @@ def login_user(
     normalized_email = normalize_email(email)
     raw_password = _validate_login_password(password)
     validated_ttl = _validate_session_ttl(session_ttl)
-    issued_at = _coerce_utc_datetime(now or utc_now())
+    issued_at = coerce_utc_datetime(now or utc_now())
     if connection_id:
         _reserve_attempt(
             ("connection", connection_id), limit=MAX_CONNECTION_FAILURES, now=issued_at
@@ -366,13 +346,6 @@ def evaluate_route_guard(
     if normalized_user.role is UserRole.ADMIN:
         return RouteGuardDecision(allow=True)
     return RouteGuardDecision(allow=False, redirect_to=fallback_unauthorized_route)
-
-
-def user_has_role(user: User | None, role: UserRole | str) -> bool:
-    """Return whether the user is active and has the required role."""
-    if user is None or user.status is not UserStatus.ACTIVE:
-        return False
-    return user.role is _normalize_user_role(role)
 
 
 def require_user_role(user: User | None, role: UserRole | str) -> User:
@@ -551,7 +524,7 @@ def _load_session_user(
             )
         return None
 
-    if _coerce_utc_datetime(auth_session.expires_at) <= _coerce_utc_datetime(now or utc_now()):
+    if coerce_utc_datetime(auth_session.expires_at) <= coerce_utc_datetime(now or utc_now()):
         repository.delete_auth_session(auth_session)
         session.commit()
         if strict:
@@ -584,12 +557,6 @@ def _normalize_session_token(session_token: str | None) -> str | None:
         return None
     normalized_token = session_token.strip()
     return normalized_token or None
-
-
-def _coerce_utc_datetime(value: datetime) -> datetime:
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 def _normalize_user_role(role: UserRole | str) -> UserRole:
@@ -645,6 +612,5 @@ __all__ = [
     "register_user",
     "require_user_role",
     "resolve_current_user",
-    "user_has_role",
     "verify_password",
 ]

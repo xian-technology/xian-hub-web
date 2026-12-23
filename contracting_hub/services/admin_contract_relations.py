@@ -23,6 +23,7 @@ from contracting_hub.services.contract_metadata import (
     validate_relation_type,
 )
 from contracting_hub.services.contract_versions import PUBLIC_VERSION_STATUSES
+from contracting_hub.utils.errors import FieldError
 from contracting_hub.utils.meta import (
     build_admin_contract_edit_path,
     build_admin_contract_relations_path,
@@ -46,30 +47,10 @@ class AdminContractRelationManagerServiceErrorCode(StrEnum):
     SELF_RELATION = "self_relation"
 
 
-class AdminContractRelationManagerServiceError(ValueError):
+class AdminContractRelationManagerServiceError(
+    FieldError[AdminContractRelationManagerServiceErrorCode]
+):
     """Structured service error for admin relation-management workflows."""
-
-    def __init__(
-        self,
-        code: AdminContractRelationManagerServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)

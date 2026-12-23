@@ -36,6 +36,7 @@ from contracting_hub.services.contract_packages import (
 )
 from contracting_hub.services.contract_search import rebuild_contract_search_document
 from contracting_hub.services.contract_versions import build_source_hash, create_contract_version
+from contracting_hub.utils.errors import FieldError
 
 BUNDLE_MANIFEST_SCHEMA = "xian.contract_bundle.v1"
 BUNDLE_MANIFEST_SCHEMA_VERSION = 1
@@ -57,30 +58,8 @@ class ContractImportErrorCode(StrEnum):
     SOURCE_NOT_FOUND = "source_not_found"
 
 
-class ContractImportError(ValueError):
+class ContractImportError(FieldError[ContractImportErrorCode]):
     """Structured error raised when an owner-repo manifest cannot be imported."""
-
-    def __init__(
-        self,
-        code: ContractImportErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize one manifest import failure."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)

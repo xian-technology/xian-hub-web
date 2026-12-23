@@ -107,6 +107,7 @@ def test_error_payload_empty_snapshot_and_safe_loader_fallback(monkeypatch) -> N
         "message": "Bad category.",
         "details": {"name": "bad"},
     }
+    assert AdminCatalogOperationsError(error.code, "Bad category.", field="name").details == {}
     assert snapshot.categories == ()
     assert safe_snapshot.audit_logs == ()
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlmodel import Session
@@ -11,6 +11,7 @@ from sqlmodel import Session
 from contracting_hub.database import session_scope
 from contracting_hub.models import PublicationStatus
 from contracting_hub.repositories import ContractHighlightRecord, ContractRepository
+from contracting_hub.utils.dates import coerce_optional_utc_datetime
 
 DEFAULT_HOME_PAGE_SECTION_LIMIT = 4
 
@@ -135,9 +136,9 @@ def _build_home_page_contract_summary(
         primary_category_name=primary_category_name,
         category_names=categories,
         tag_names=tuple(contract.tags),
-        updated_at=_coerce_utc_datetime(contract.updated_at),
+        updated_at=coerce_optional_utc_datetime(contract.updated_at),
         published_at=(
-            _coerce_utc_datetime(latest_version.published_at)
+            coerce_optional_utc_datetime(latest_version.published_at)
             if latest_version is not None and latest_version.published_at is not None
             else None
         ),
@@ -145,14 +146,6 @@ def _build_home_page_contract_summary(
         rating_count=record.rating_count,
         average_rating=record.average_rating,
     )
-
-
-def _coerce_utc_datetime(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
-    return value.astimezone(timezone.utc)
 
 
 __all__ = [
