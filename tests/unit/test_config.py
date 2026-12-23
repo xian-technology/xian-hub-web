@@ -77,7 +77,6 @@ def test_load_settings_uses_local_sqlite_defaults(tmp_path: Path) -> None:
     assert settings.database_url == sqlite_url_for_path(expected_database_path)
     assert settings.uploads_dir == (tmp_path / "uploads").resolve()
     assert settings.avatar_upload_dir == (tmp_path / "uploads" / "avatars").resolve()
-    assert settings.managed_upload_max_bytes == 10 * 1024 * 1024
     assert settings.avatar_upload_max_bytes == 5 * 1024 * 1024
     assert settings.bootstrap_admin_email == "admin@contractinghub.local"
     assert settings.bootstrap_admin_username == "admin"
@@ -106,7 +105,6 @@ def test_environment_variables_override_dotenv_values(tmp_path: Path) -> None:
             "CONTRACTING_HUB_ENV": "test",
             "REFLEX_DB_URL": "sqlite:///override.db",
             "CONTRACTING_HUB_AVATAR_UPLOAD_DIR": "custom/avatars",
-            "CONTRACTING_HUB_UPLOAD_MAX_BYTES": "1234",
             "CONTRACTING_HUB_AVATAR_UPLOAD_MAX_BYTES": "456",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_EMAIL": "ops@example.com",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_USERNAME": "opsadmin",
@@ -126,7 +124,6 @@ def test_environment_variables_override_dotenv_values(tmp_path: Path) -> None:
         settings.avatar_upload_dir
         == (tmp_path / "uploads" / "from-dotenv" / "custom" / "avatars").resolve()
     )
-    assert settings.managed_upload_max_bytes == 1234
     assert settings.avatar_upload_max_bytes == 456
     assert settings.bootstrap_admin_email == "ops@example.com"
     assert settings.bootstrap_admin_username == "opsadmin"

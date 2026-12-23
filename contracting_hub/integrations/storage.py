@@ -11,6 +11,7 @@ from typing import Callable, Protocol, Sequence
 from uuid import uuid4
 
 from contracting_hub.config import AppSettings, get_settings
+from contracting_hub.utils.errors import CodedError
 
 IMAGE_UPLOAD_CONTENT_TYPES = frozenset({"image/gif", "image/jpeg", "image/png", "image/webp"})
 IMAGE_UPLOAD_EXTENSIONS = frozenset({".gif", ".jpeg", ".jpg", ".png", ".webp"})
@@ -28,27 +29,8 @@ class UploadValidationErrorCode(StrEnum):
     INVALID_STORAGE_KEY = "invalid_storage_key"
 
 
-class UploadValidationError(ValueError):
+class UploadValidationError(CodedError[UploadValidationErrorCode], ValueError):
     """Structured upload validation error."""
-
-    def __init__(
-        self,
-        code: UploadValidationErrorCode,
-        message: str,
-        *,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the validation failure for error mapping."""
-        return {
-            "code": self.code.value,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True, slots=True)

@@ -287,27 +287,6 @@ def test_contract_repository_loads_detail_with_visible_versions_only_for_public_
         assert repository.get_contract_detail("archive") is None
 
 
-def test_contract_repository_looks_up_publicly_visible_versions() -> None:
-    engine = _build_engine()
-
-    with Session(engine) as session:
-        _seed_contract_catalog(session)
-        repository = ContractRepository(session)
-
-        latest_version = repository.get_published_version("escrow")
-        previous_version = repository.get_published_version(
-            "escrow",
-            semantic_version="0.9.0",
-        )
-
-        assert latest_version is not None
-        assert latest_version.semantic_version == "1.0.0"
-        assert previous_version is not None
-        assert previous_version.semantic_version == "0.9.0"
-        assert repository.get_published_version("escrow", semantic_version="1.1.0") is None
-        assert repository.get_published_version("draft") is None
-
-
 def test_contract_repository_traverses_relations_with_public_visibility_rules() -> None:
     engine = _build_engine()
 

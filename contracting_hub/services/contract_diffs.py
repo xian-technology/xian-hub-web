@@ -1,4 +1,4 @@
-"""Helpers for contract version source diffs and retrieval."""
+"""Helpers for contract version source diffs."""
 
 from __future__ import annotations
 
@@ -7,67 +7,23 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from sqlmodel import Session
-
-from contracting_hub.models import Contract, ContractVersion, PublicationStatus
-from contracting_hub.repositories import ContractVersionRepository
-from contracting_hub.services.contract_metadata import validate_semantic_version
-
-VISIBLE_DIFF_STATUSES: tuple[PublicationStatus, ...] = (
-    PublicationStatus.PUBLISHED,
-    PublicationStatus.DEPRECATED,
-)
+from contracting_hub.utils.errors import FieldError
 
 
 class ContractVersionDiffServiceErrorCode(StrEnum):
-    """Stable diff retrieval failures exposed to callers."""
+    """Stable diff failures exposed to callers."""
 
-    CONTRACT_NOT_FOUND = "contract_not_found"
     INVALID_CONTEXT_LINES = "invalid_context_lines"
-    VERSION_NOT_FOUND = "version_not_found"
 
 
-class ContractVersionDiffServiceError(ValueError):
+class ContractVersionDiffServiceError(FieldError[ContractVersionDiffServiceErrorCode]):
     """Structured service error for version diff workflows."""
-
-    def __init__(
-        self,
-        code: ContractVersionDiffServiceErrorCode,
-        message: str,
-        *,
-        field: str,
-        details: dict[str, object] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.field = field
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, object]:
-        """Serialize the service failure for UI or API responses."""
-        return {
-            "code": self.code.value,
-            "field": self.field,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True)
 class ContractVersionDiff:
     """Combined diff payload for a contract version comparison."""
 
-    unified_diff: str | None
-    summary: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class ContractVersionDiffRecord:
-    """Resolved contract/version bundle returned by diff lookups."""
-
-    contract: Contract
-    version: ContractVersion
-    previous_version: ContractVersion | None
     unified_diff: str | None
     summary: dict[str, Any]
 
@@ -177,109 +133,6 @@ def build_contract_version_diff(
     )
 
 
-def get_contract_version_diff(
-    *,
-    session: Session,
-    contract_slug: str,
-    semantic_version: str | None = None,
-    include_unpublished: bool = False,
-    context_lines: int = 3,
-) -> ContractVersionDiffRecord:
-    """Load a contract version and generate the appropriate comparison diff."""
-    normalized_context_lines = _normalize_context_lines(context_lines)
-    repository = ContractVersionRepository(session)
-    contract = repository.get_contract_by_slug(contract_slug)
-    if contract is None:
-        raise ContractVersionDiffServiceError(
-            ContractVersionDiffServiceErrorCode.CONTRACT_NOT_FOUND,
-            f"Contract {contract_slug!r} does not exist.",
-            field="contract_slug",
-            details={"contract_slug": contract_slug},
-        )
-
-    normalized_version = (
-        validate_semantic_version(semantic_version) if semantic_version is not None else None
-    )
-    version = repository.get_version_by_slug(
-        contract_slug,
-        semantic_version=normalized_version,
-        include_unpublished=include_unpublished,
-    )
-    if version is None:
-        raise ContractVersionDiffServiceError(
-            ContractVersionDiffServiceErrorCode.VERSION_NOT_FOUND,
-            (f"Version {normalized_version!r} is not available for contract {contract_slug!r}.")
-            if normalized_version is not None
-            else f"No diffable version is available for contract {contract_slug!r}.",
-            field="semantic_version",
-            details={
-                "contract_slug": contract_slug,
-                "semantic_version": normalized_version,
-                "include_unpublished": include_unpublished,
-            },
-        )
-
-    previous_version = _resolve_previous_version_for_diff(
-        version,
-        include_unpublished=include_unpublished,
-    )
-    generated_diff = build_contract_version_diff(
-        previous_source_code=previous_version.source_code if previous_version is not None else None,
-        current_source_code=version.source_code,
-        from_version=previous_version.semantic_version if previous_version is not None else None,
-        to_version=version.semantic_version,
-        context_lines=normalized_context_lines,
-    )
-    summary = (
-        version.diff_summary
-        if _summary_matches_stored_baseline(
-            version.diff_summary,
-            previous_version=previous_version,
-            version=version,
-            context_lines=normalized_context_lines,
-        )
-        else generated_diff.summary
-    )
-    return ContractVersionDiffRecord(
-        contract=version.contract,
-        version=version,
-        previous_version=previous_version,
-        unified_diff=generated_diff.unified_diff,
-        summary=summary,
-    )
-
-
-def _resolve_previous_version_for_diff(
-    version: ContractVersion,
-    *,
-    include_unpublished: bool,
-) -> ContractVersion | None:
-    previous_version = version.previous_version
-    if include_unpublished:
-        return previous_version
-
-    while previous_version is not None and previous_version.status not in VISIBLE_DIFF_STATUSES:
-        previous_version = previous_version.previous_version
-    return previous_version
-
-
-def _summary_matches_stored_baseline(
-    summary: dict[str, Any] | None,
-    *,
-    previous_version: ContractVersion | None,
-    version: ContractVersion,
-    context_lines: int,
-) -> bool:
-    if summary is None:
-        return False
-    return (
-        summary.get("from_version")
-        == (previous_version.semantic_version if previous_version is not None else None)
-        and summary.get("to_version") == version.semantic_version
-        and summary.get("context_lines") == context_lines
-    )
-
-
 def _format_diff_label(version: str | None, *, fallback: str) -> str:
     if version is None:
         return fallback
@@ -300,12 +153,9 @@ def _normalize_context_lines(context_lines: int) -> int:
 
 __all__ = [
     "ContractVersionDiff",
-    "ContractVersionDiffRecord",
     "ContractVersionDiffServiceError",
     "ContractVersionDiffServiceErrorCode",
-    "VISIBLE_DIFF_STATUSES",
     "build_contract_diff_summary",
     "build_contract_version_diff",
     "build_unified_contract_diff",
-    "get_contract_version_diff",
 ]

@@ -24,7 +24,6 @@ from contracting_hub.services.auth import (
     require_authenticated_user,
     require_user_role,
     resolve_current_user,
-    user_has_role,
     verify_password,
 )
 from contracting_hub.services.bootstrap import (
@@ -76,15 +75,12 @@ from contracting_hub.services.contract_detail import (
     normalize_contract_detail_version,
 )
 from contracting_hub.services.contract_diffs import (
-    VISIBLE_DIFF_STATUSES,
     ContractVersionDiff,
-    ContractVersionDiffRecord,
     ContractVersionDiffServiceError,
     ContractVersionDiffServiceErrorCode,
     build_contract_diff_summary,
     build_contract_version_diff,
     build_unified_contract_diff,
-    get_contract_version_diff,
 )
 from contracting_hub.services.contract_linting import (
     ContractLintReport,
@@ -221,7 +217,6 @@ from contracting_hub.services.stars import (
 from contracting_hub.services.uploads import (
     AVATAR_UPLOAD_SUBDIR,
     build_avatar_upload_constraints,
-    build_managed_upload_constraints,
     delete_managed_upload,
     get_upload_storage,
     store_avatar_upload,
@@ -307,7 +302,6 @@ __all__ = [
     "ContractRatingServiceErrorCode",
     "ContractRatingSubmissionResult",
     "ContractVersionDiff",
-    "ContractVersionDiffRecord",
     "ContractVersionDiffServiceError",
     "ContractVersionDiffServiceErrorCode",
     "DEFAULT_CATEGORY_TAXONOMY",
@@ -338,7 +332,6 @@ __all__ = [
     "SEMANTIC_VERSION_PATTERN",
     "SESSION_TOKEN_BYTES",
     "USERNAME_PATTERN",
-    "VISIBLE_DIFF_STATUSES",
     "ContractSearchDocument",
     "ContractStarToggleResult",
     "ContractBundleManifestImportReport",
@@ -366,7 +359,6 @@ __all__ = [
     "build_empty_home_page_snapshot",
     "build_empty_public_developer_leaderboard_snapshot",
     "build_source_hash",
-    "build_managed_upload_constraints",
     "build_public_developer_leaderboard_path",
     "build_unified_contract_diff",
     "create_contract_version",
@@ -378,7 +370,6 @@ __all__ = [
     "extract_indexed_source_text",
     "get_developer_kpi_snapshot",
     "get_upload_storage",
-    "get_contract_version_diff",
     "hash_password",
     "import_contract_bundle_manifest",
     "lint_contract_source_code",
@@ -443,7 +434,6 @@ __all__ = [
     "require_user_role",
     "resolve_current_user",
     "update_profile",
-    "user_has_role",
     "validate_contract_name",
     "validate_contract_source_code",
     "validate_contract_slug",

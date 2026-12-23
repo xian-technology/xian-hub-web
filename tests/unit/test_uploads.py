@@ -14,7 +14,6 @@ from contracting_hub.integrations.storage import (
     validate_upload,
 )
 from contracting_hub.services.uploads import (
-    build_managed_upload_constraints,
     delete_managed_upload,
     get_upload_storage,
     store_avatar_upload,
@@ -116,16 +115,3 @@ def test_store_avatar_upload_uses_avatar_subdirectory_and_can_be_deleted(tmp_pat
 
     assert deleted is True
     assert not stored_upload.absolute_path.exists()
-
-
-def test_build_managed_upload_constraints_use_default_size_limit(tmp_path: Path) -> None:
-    settings = load_settings(
-        project_root=tmp_path,
-        environ={"CONTRACTING_HUB_UPLOAD_MAX_BYTES": "4096"},
-        env_file=tmp_path / ".env",
-    )
-
-    constraints = build_managed_upload_constraints(settings, allowed_extensions=frozenset({".txt"}))
-
-    assert constraints.max_bytes == 4096
-    assert constraints.allowed_extensions == frozenset({".txt"})

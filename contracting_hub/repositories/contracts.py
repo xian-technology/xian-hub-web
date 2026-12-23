@@ -126,34 +126,6 @@ class ContractRepository:
             or ContractRelationTraversal(outgoing=(), incoming=()),
         )
 
-    def get_published_version(
-        self,
-        contract_slug: str,
-        *,
-        semantic_version: str | None = None,
-    ) -> ContractVersion | None:
-        """Return a publicly visible version for a contract."""
-        contract = self._get_contract_by_slug(contract_slug, include_unpublished=False)
-        if contract is None or contract.latest_published_version_id is None:
-            return None
-
-        if semantic_version is None:
-            statement = (
-                select(ContractVersion)
-                .where(ContractVersion.id == contract.latest_published_version_id)
-                .where(ContractVersion.status.in_(PUBLIC_VISIBLE_STATUSES))
-            )
-            return self._session.exec(statement).first()
-
-        statement = (
-            select(ContractVersion)
-            .where(ContractVersion.contract_id == contract.id)
-            .where(ContractVersion.semantic_version == semantic_version)
-            .where(ContractVersion.status.in_(PUBLIC_VISIBLE_STATUSES))
-            .order_by(*_version_ordering_clause())
-        )
-        return self._session.exec(statement).first()
-
     def search_contracts(
         self,
         *,

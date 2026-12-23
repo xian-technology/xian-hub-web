@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 import reflex as rx
-from sqlalchemy import event, text
+from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from sqlmodel import Session
 
@@ -47,11 +47,4 @@ def session_scope() -> Iterator[Session]:
         yield session
 
 
-def ping_database() -> bool:
-    """Run a minimal query against the configured database."""
-    with get_engine().connect() as connection:
-        connection.execute(text("SELECT 1"))
-    return True
-
-
-__all__ = ["get_engine", "ping_database", "session_scope"]
+__all__ = ["get_engine", "session_scope"]

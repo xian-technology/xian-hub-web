@@ -6,7 +6,6 @@ from contracting_hub.services.auth import (
     normalize_email,
     normalize_username,
     require_user_role,
-    user_has_role,
     verify_password,
 )
 
@@ -43,9 +42,7 @@ def test_require_user_role_checks_authentication_status_and_role() -> None:
         status=UserStatus.DISABLED,
     )
 
-    assert user_has_role(active_admin, UserRole.ADMIN) is True
     assert require_user_role(active_admin, UserRole.ADMIN) is active_admin
-    assert user_has_role(disabled_admin, UserRole.ADMIN) is False
 
     try:
         require_user_role(None, UserRole.USER)

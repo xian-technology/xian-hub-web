@@ -7,6 +7,8 @@ from enum import StrEnum
 from functools import partial
 from typing import Any, Iterable
 
+from contracting_hub.utils.errors import CodedError
+
 
 class XianLinterIntegrationErrorCode(StrEnum):
     """Stable failure modes surfaced by the local xian-linter adapter."""
@@ -15,27 +17,8 @@ class XianLinterIntegrationErrorCode(StrEnum):
     EXECUTION_FAILED = "execution_failed"
 
 
-class XianLinterIntegrationError(RuntimeError):
+class XianLinterIntegrationError(CodedError[XianLinterIntegrationErrorCode], RuntimeError):
     """Structured error raised when the local linter cannot run."""
-
-    def __init__(
-        self,
-        code: XianLinterIntegrationErrorCode,
-        message: str,
-        *,
-        details: dict[str, Any] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.details = details or {}
-
-    def as_payload(self) -> dict[str, Any]:
-        """Serialize the adapter failure for service-layer mapping."""
-        return {
-            "code": self.code.value,
-            "message": str(self),
-            "details": self.details,
-        }
 
 
 @dataclass(frozen=True, slots=True)

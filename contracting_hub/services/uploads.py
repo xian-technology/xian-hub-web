@@ -30,24 +30,6 @@ def build_avatar_upload_constraints(settings: AppSettings | None = None) -> Uplo
     return avatar_upload_constraints(resolved_settings)
 
 
-def build_managed_upload_constraints(
-    settings: AppSettings | None = None,
-    *,
-    allowed_extensions: frozenset[str] | None = None,
-    allowed_content_types: frozenset[str] | None = None,
-    max_bytes: int | None = None,
-) -> UploadConstraints:
-    """Return generic upload validation settings for non-avatar assets."""
-    resolved_settings = settings or get_settings()
-    return UploadConstraints(
-        max_bytes=(
-            max_bytes if max_bytes is not None else resolved_settings.managed_upload_max_bytes
-        ),
-        allowed_extensions=allowed_extensions or frozenset(),
-        allowed_content_types=allowed_content_types or frozenset(),
-    )
-
-
 def store_avatar_upload(
     *,
     filename: str,
@@ -84,7 +66,6 @@ def delete_managed_upload(
 __all__ = [
     "AVATAR_UPLOAD_SUBDIR",
     "build_avatar_upload_constraints",
-    "build_managed_upload_constraints",
     "delete_managed_upload",
     "get_upload_storage",
     "store_avatar_upload",

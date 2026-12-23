@@ -15,7 +15,6 @@ DEFAULT_SQLITE_FILENAME = "contracting_hub.db"
 DEFAULT_UPLOADS_DIR_NAME = "uploads"
 DEFAULT_AVATAR_UPLOAD_SUBDIR = "avatars"
 DEFAULT_ENVIRONMENT = "development"
-DEFAULT_MANAGED_UPLOAD_MAX_BYTES = 10 * 1024 * 1024
 DEFAULT_AVATAR_UPLOAD_MAX_BYTES = 5 * 1024 * 1024
 DEFAULT_BOOTSTRAP_ADMIN_EMAIL = "admin@contractinghub.local"
 DEFAULT_BOOTSTRAP_ADMIN_USERNAME = "admin"
@@ -138,7 +137,6 @@ class AppSettings:
     sqlite_database_path: Path | None
     uploads_dir: Path
     avatar_upload_dir: Path
-    managed_upload_max_bytes: int
     avatar_upload_max_bytes: int
     bootstrap_admin_email: str | None
     bootstrap_admin_username: str | None
@@ -201,11 +199,6 @@ def load_settings(
         raise ValueError(
             "CONTRACTING_HUB_AVATAR_UPLOAD_DIR must stay within CONTRACTING_HUB_UPLOADS_DIR"
         ) from error
-    managed_upload_max_bytes = _read_positive_int(
-        merged_environment.get("CONTRACTING_HUB_UPLOAD_MAX_BYTES"),
-        default=DEFAULT_MANAGED_UPLOAD_MAX_BYTES,
-        setting_name="CONTRACTING_HUB_UPLOAD_MAX_BYTES",
-    )
     avatar_upload_max_bytes = _read_positive_int(
         merged_environment.get("CONTRACTING_HUB_AVATAR_UPLOAD_MAX_BYTES"),
         default=DEFAULT_AVATAR_UPLOAD_MAX_BYTES,
@@ -247,7 +240,6 @@ def load_settings(
         sqlite_database_path=sqlite_database_path,
         uploads_dir=uploads_dir,
         avatar_upload_dir=avatar_upload_dir,
-        managed_upload_max_bytes=managed_upload_max_bytes,
         avatar_upload_max_bytes=avatar_upload_max_bytes,
         bootstrap_admin_email=bootstrap_admin_email,
         bootstrap_admin_username=bootstrap_admin_username,
@@ -266,7 +258,6 @@ def get_settings() -> AppSettings:
 
 
 __all__ = [
-    "APP_SETTINGS",
     "AppSettings",
     "DEFAULT_ENVIRONMENT",
     "PROJECT_ROOT",
@@ -274,5 +265,3 @@ __all__ = [
     "load_settings",
     "sqlite_url_for_path",
 ]
-
-APP_SETTINGS = get_settings()

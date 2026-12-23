@@ -1,7 +1,7 @@
 import pytest
 
 from contracting_hub.config import get_settings
-from contracting_hub.database import get_engine, ping_database
+from contracting_hub.database import get_engine
 
 pytestmark = pytest.mark.smoke
 
@@ -23,7 +23,6 @@ def test_database_engine_enables_sqlite_foreign_keys() -> None:
         pragma_value = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
 
     assert pragma_value == 1
-    assert ping_database() is True
     assert settings.uploads_dir.is_dir()
     assert settings.avatar_upload_dir.is_dir()
     if settings.sqlite_database_path is not None:
