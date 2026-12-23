@@ -125,6 +125,7 @@ class AuthState(rx.State):
                     session=session,
                     email=str(form_data.get("email", "")),
                     password=str(form_data.get("password", "")),
+                    connection_id=self.router.session.session_id,
                 )
         except AuthServiceError as error:
             self._apply_login_error(error)

@@ -27,6 +27,15 @@ def clear_settings_cache() -> Iterator[None]:
     get_settings.cache_clear()
 
 
+@pytest.fixture(autouse=True)
+def fresh_login_throttle(monkeypatch) -> None:
+    """Each test starts without earlier failed sign-ins."""
+    from contracting_hub.services import auth
+    from contracting_hub.services.login_throttle import LoginThrottle
+
+    monkeypatch.setattr(auth, "LOGIN_THROTTLE", LoginThrottle())
+
+
 @pytest.fixture(scope="session")
 def project_root() -> Path:
     return PROJECT_ROOT

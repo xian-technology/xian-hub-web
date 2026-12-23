@@ -17,6 +17,12 @@ from sqlmodel import Session
 
 from contracting_hub.models import AuthSession, Profile, User, UserRole, UserStatus, utc_now
 from contracting_hub.repositories import AuthRepository
+from contracting_hub.services.login_throttle import (
+    LOGIN_THROTTLE,
+    MAX_ACCOUNT_FAILURES,
+    MAX_CONNECTION_FAILURES,
+    ThrottleKey,
+)
 
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{3,32}$")
@@ -61,6 +67,7 @@ class AuthServiceErrorCode(StrEnum):
     INVALID_EMAIL = "invalid_email"
     INVALID_PASSWORD = "invalid_password"
     INVALID_USERNAME = "invalid_username"
+    TOO_MANY_ATTEMPTS = "too_many_attempts"
 
 
 class RouteGuardMode(StrEnum):
@@ -191,11 +198,23 @@ def register_user(
     return user
 
 
+def _reserve_attempt(key: ThrottleKey, *, limit: int, now: datetime) -> None:
+    minutes = LOGIN_THROTTLE.reserve(key, limit=limit, now=now)
+    if minutes is not None:
+        raise AuthServiceError(
+            AuthServiceErrorCode.TOO_MANY_ATTEMPTS,
+            f"Too many failed sign-ins. Try again in {minutes} "
+            f"{'minute' if minutes == 1 else 'minutes'}.",
+            field="form",
+        )
+
+
 def login_user(
     *,
     session: Session,
     email: str,
     password: str,
+    connection_id: str | None = None,
     session_ttl: timedelta = DEFAULT_AUTH_SESSION_TTL,
     now: datetime | None = None,
 ) -> AuthenticatedSession:
@@ -203,8 +222,15 @@ def login_user(
     normalized_email = normalize_email(email)
     raw_password = _validate_login_password(password)
     validated_ttl = _validate_session_ttl(session_ttl)
+    issued_at = _coerce_utc_datetime(now or utc_now())
+    if connection_id:
+        _reserve_attempt(
+            ("connection", connection_id), limit=MAX_CONNECTION_FAILURES, now=issued_at
+        )
     repository = AuthRepository(session)
     user = repository.get_user_by_email(normalized_email)
+    if user is not None:
+        _reserve_attempt(("account", user.id), limit=MAX_ACCOUNT_FAILURES, now=issued_at)
 
     if user is None or not verify_password(raw_password, user.password_hash):
         raise AuthServiceError(
@@ -212,6 +238,9 @@ def login_user(
             "The provided email or password is invalid.",
             field="password",
         )
+    LOGIN_THROTTLE.clear(("account", user.id))
+    if connection_id:
+        LOGIN_THROTTLE.forgive(("connection", connection_id), now=issued_at)
     if user.status is not UserStatus.ACTIVE:
         raise AuthServiceError(
             AuthServiceErrorCode.ACCOUNT_DISABLED,
@@ -220,7 +249,6 @@ def login_user(
             details={"email": normalized_email},
         )
 
-    issued_at = _coerce_utc_datetime(now or utc_now())
     session_token = secrets.token_urlsafe(SESSION_TOKEN_BYTES)
     auth_session = AuthSession(
         user_id=user.id,

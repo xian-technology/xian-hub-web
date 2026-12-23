@@ -36,6 +36,7 @@ def _set_route_context(state: AuthState, path: str) -> None:
         constants.RouteVar.PATH: path,
         constants.RouteVar.ORIGIN: path,
         constants.RouteVar.HEADERS: {"origin": "http://localhost:3000"},
+        constants.RouteVar.SESSION_ID: "socket-1",
     }
     object.__setattr__(state, "router_data", router_data)
     object.__setattr__(state, "router", RouterData.from_router_data(router_data))
@@ -60,10 +61,11 @@ def test_submit_login_persists_cookie_and_uses_post_login_redirect(monkeypatch) 
     _set_route_context(state, "/login")
     state.post_login_path = "/browse"
 
-    def _fake_login_user(*, session, email: str, password: str):
+    def _fake_login_user(*, session, email: str, password: str, connection_id: str):
         assert session is not None
         assert email == "alice@example.com"
         assert password == "correct horse battery staple"
+        assert connection_id == "socket-1"
         return AuthenticatedSession(
             session_token="new-session-token",
             expires_at=datetime(2026, 3, 9, 12, 0, tzinfo=timezone.utc),

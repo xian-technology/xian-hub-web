@@ -131,7 +131,12 @@ Verify the manifest and member hashes against your pin and run
 - **Adapters around external integrations.** The contract linter and storage
   layer sit behind adapters under `integrations/`.
 - **Custom auth, no Reflex Enterprise.** Email / password sessions with
-  secure cookies; no third-party identity provider.
+  secure cookies; no third-party identity provider. Within 15 minutes an
+  account accepts 10 failed sign-ins and a connection 20; after that the hub
+  refuses without checking the password. The counters live in the backend
+  process, so a restart clears them and several backend processes count
+  separately. Anyone who knows an email address can use up its attempts; open
+  sessions stay signed in. Add a per-address limit in the reverse proxy.
 - **Layered code.** `pages/` and `states/` orchestrate the UI; business
   logic lives in `services/`; data access lives in `repositories/`.
   Models stay thin.
