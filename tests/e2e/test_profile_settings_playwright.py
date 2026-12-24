@@ -12,6 +12,12 @@ def test_authenticated_users_can_manage_profile_settings(
     page: Page,
     live_server_url: str,
 ) -> None:
+    # Reflex reports a script error in the page to the server instead of raising it.
+    messages: list[str] = []
+    page.on(
+        "websocket",
+        lambda socket: socket.on("framesent", lambda frame: messages.append(str(frame))),
+    )
     page.goto(f"{live_server_url}/register")
 
     register_form = page.locator('[data-testid="register-form"]')
@@ -68,3 +74,4 @@ def test_authenticated_users_can_manage_profile_settings(
 
     expect(profile_page).to_contain_text("Avatar removed.")
     expect(profile_page).to_contain_text("No avatar uploaded yet")
+    assert [sent for sent in messages if "handle_frontend_exception" in sent] == []

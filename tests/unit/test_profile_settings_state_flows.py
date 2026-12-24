@@ -178,7 +178,7 @@ def test_submit_profile_maps_username_errors(monkeypatch) -> None:
     assert state.profile_username_error == "This username is already in use."
 
 
-def test_upload_avatar_updates_state_and_returns_clear_selected_files(monkeypatch) -> None:
+def test_upload_avatar_stores_the_file_and_says_so(monkeypatch) -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
     _sign_in(monkeypatch)
 
@@ -226,7 +226,7 @@ def test_upload_avatar_updates_state_and_returns_clear_selected_files(monkeypatc
         },
     )()
 
-    event = state.upload_avatar([upload])
+    state.upload_avatar([upload])
 
     assert captured == {
         "user_id": 42,
@@ -236,7 +236,6 @@ def test_upload_avatar_updates_state_and_returns_clear_selected_files(monkeypatc
     }
     assert state.avatar_success_message == "Avatar updated."
     assert state.avatar_storage_key == "avatars/profile-images/alice-avatar.png"
-    assert event is not None
 
 
 def test_signed_out_profile_submission_preserves_form_and_shows_auth_error() -> None:
@@ -384,8 +383,7 @@ def test_avatar_upload_requires_account_and_file(monkeypatch, authenticated, mes
     if authenticated:
         _sign_in(monkeypatch)
 
-    event = state.upload_avatar([])
+    state.upload_avatar([])
 
-    assert event is not None
     assert state.avatar_error_message == message
     assert state.avatar_success_message == ""

@@ -67,11 +67,6 @@ class ProfileSettingsState(rx.State):
         return self.current_user_id is not None
 
     @rx.var
-    def is_loading(self) -> bool:
-        """Return whether the settings route is still loading the private snapshot."""
-        return self.load_state == "loading"
-
-    @rx.var
     def has_load_error(self) -> bool:
         """Return whether the settings route failed to load."""
         return self.load_state == "error" and bool(self.load_error_message)
@@ -225,17 +220,17 @@ class ProfileSettingsState(rx.State):
         self.current_display_name = snapshot.display_name
         self.profile_success_message = "Profile updated."
 
-    def upload_avatar(self, files: list[rx.UploadFile]) -> rx.event.EventSpec:
+    def upload_avatar(self, files: list[rx.UploadFile]) -> None:
         """Replace the current avatar image using the first uploaded file."""
         self._clear_avatar_feedback()
         user_id = self._refresh_current_user_id()
         if user_id is None:
             self.avatar_error_message = "Authentication is required to update your avatar."
-            return rx.clear_selected_files(PROFILE_AVATAR_UPLOAD_ID)
+            return
 
         if not files:
             self.avatar_error_message = "Choose an avatar image to upload."
-            return rx.clear_selected_files(PROFILE_AVATAR_UPLOAD_ID)
+            return
 
         uploaded_file = files[0]
         file_name = uploaded_file.filename or uploaded_file.name or "avatar-upload"
@@ -254,11 +249,10 @@ class ProfileSettingsState(rx.State):
                 snapshot = load_private_profile_settings_snapshot(session=session, user_id=user_id)
         except ProfileServiceError as error:
             self.avatar_error_message = str(error)
-            return rx.clear_selected_files(PROFILE_AVATAR_UPLOAD_ID)
+            return
 
         self._apply_snapshot(snapshot)
         self.avatar_success_message = "Avatar updated."
-        return rx.clear_selected_files(PROFILE_AVATAR_UPLOAD_ID)
 
     def remove_avatar(self) -> None:
         """Remove the currently stored avatar file."""
