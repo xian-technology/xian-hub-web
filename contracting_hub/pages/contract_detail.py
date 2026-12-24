@@ -12,6 +12,7 @@ from contracting_hub.components import (
     contract_source_viewer,
     contract_version_diff_viewer,
     contract_version_history,
+    once_loaded,
     page_loading_state,
     status_badge,
 )
@@ -365,7 +366,7 @@ def _missing_state() -> rx.Component:
     return rx.box(
         empty_state(
             "Contract not found",
-            "It may be unpublished, or the address may be wrong.",
+            "It or this version may be unpublished, or the address may be wrong.",
             link_button("Browse contracts", BROWSE_ROUTE, primary=True),
         ),
         custom_attrs={"data-testid": "contract-detail-missing"},
@@ -376,17 +377,12 @@ def index() -> rx.Component:
     """Render the public contract page."""
     return app_shell(
         rx.box(
-            rx.cond(
-                ContractDetailState.is_ready,
-                _contract(),
-                rx.cond(
-                    ContractDetailState.is_missing,
-                    _missing_state(),
-                    page_loading_state(
-                        title="Loading contract",
-                        body="Reading its source and versions.",
-                        test_id="contract-detail-loading",
-                    ),
+            once_loaded(
+                rx.cond(ContractDetailState.is_missing, _missing_state(), _contract()),
+                page_loading_state(
+                    title="Loading contract",
+                    body="Reading its source and versions.",
+                    test_id="contract-detail-loading",
                 ),
             ),
             custom_attrs={"data-testid": "contract-detail-page"},

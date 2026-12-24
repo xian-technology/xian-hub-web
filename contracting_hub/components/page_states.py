@@ -5,6 +5,22 @@ from __future__ import annotations
 import reflex as rx
 
 from contracting_hub.components.primitives import empty_state
+from contracting_hub.states.navigation import NavigationState
+
+# Written like NavigationState.loaded_address; the "?" keeps "/" apart from nothing loaded yet.
+_ADDRESS = rx.Var(
+    r'((at) => at && at.pathname.replace(/\/+$/, "") + "?" + at.search.slice(1))'
+    r"(globalThis.location)",
+    _var_type=str,
+)
+
+
+def once_loaded(content: rx.Component, loading: rx.Component) -> rx.Component:
+    """Show content only when it was loaded for the address in the browser.
+
+    Until then the state still describes the page the visitor came from.
+    """
+    return rx.cond(NavigationState.loaded_address == _ADDRESS, content, loading)
 
 
 def page_loading_state(*, title: str, body: str, test_id: str) -> rx.Component:
@@ -31,4 +47,4 @@ def page_error_state(
     )
 
 
-__all__ = ["page_error_state", "page_loading_state"]
+__all__ = ["once_loaded", "page_error_state", "page_loading_state"]

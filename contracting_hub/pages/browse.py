@@ -8,6 +8,7 @@ from contracting_hub.components import (
     app_shell,
     contract_card,
     contract_metadata_badge,
+    once_loaded,
     page_error_state,
     page_loading_state,
 )
@@ -194,13 +195,7 @@ def _results() -> rx.Component:
 
 
 def _browse_results() -> rx.Component:
-    return rx.cond(
-        BrowseState.is_loading,
-        page_loading_state(
-            title="Loading contracts",
-            body="Reading the public catalog.",
-            test_id="browse-results-loading",
-        ),
+    return once_loaded(
         rx.cond(
             BrowseState.has_load_error,
             page_error_state(
@@ -210,6 +205,11 @@ def _browse_results() -> rx.Component:
                 action=link_button("Start over", BrowseState.clear_filters_href),
             ),
             _results(),
+        ),
+        page_loading_state(
+            title="Loading contracts",
+            body="Reading the public catalog.",
+            test_id="browse-results-loading",
         ),
     )
 

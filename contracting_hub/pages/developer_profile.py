@@ -8,6 +8,7 @@ from contracting_hub.components import (
     app_shell,
     contract_card,
     contract_metadata_badge,
+    once_loaded,
     page_loading_state,
 )
 from contracting_hub.components.primitives import avatar, breadcrumbs, empty_state, link_button
@@ -136,21 +137,20 @@ def index() -> rx.Component:
     """Render the public developer-profile page."""
     return app_shell(
         rx.box(
-            rx.cond(
-                DeveloperProfileState.is_ready,
-                rx.el.div(
-                    _profile_overview(),
-                    _authored_contracts_section(),
-                    class_name="hub-stack hub-rise",
-                ),
+            once_loaded(
                 rx.cond(
                     DeveloperProfileState.is_missing,
                     _missing_state(),
-                    page_loading_state(
-                        title="Loading developer profile",
-                        body="Reading their contracts and ratings.",
-                        test_id="developer-profile-loading",
+                    rx.el.div(
+                        _profile_overview(),
+                        _authored_contracts_section(),
+                        class_name="hub-stack hub-rise",
                     ),
+                ),
+                page_loading_state(
+                    title="Loading developer profile",
+                    body="Reading their contracts and ratings.",
+                    test_id="developer-profile-loading",
                 ),
             ),
             custom_attrs={"data-testid": "developer-profile-page"},

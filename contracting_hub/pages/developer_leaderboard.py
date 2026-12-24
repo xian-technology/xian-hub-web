@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import reflex as rx
 
-from contracting_hub.components import app_shell, page_error_state, page_loading_state
+from contracting_hub.components import app_shell, once_loaded, page_error_state, page_loading_state
 from contracting_hub.components.primitives import (
     SUBMIT_ON_CHANGE,
     avatar,
@@ -155,13 +155,7 @@ def _results() -> rx.Component:
 
 
 def _leaderboard_results() -> rx.Component:
-    return rx.cond(
-        DeveloperLeaderboardState.is_loading,
-        page_loading_state(
-            title="Loading developers",
-            body="Reading contracts, stars and ratings.",
-            test_id="developer-leaderboard-loading",
-        ),
+    return once_loaded(
         rx.cond(
             DeveloperLeaderboardState.has_load_error,
             page_error_state(
@@ -171,6 +165,11 @@ def _leaderboard_results() -> rx.Component:
                 action=link_button("Start over", DeveloperLeaderboardState.clear_filters_href),
             ),
             _results(),
+        ),
+        page_loading_state(
+            title="Loading developers",
+            body="Reading contracts, stars and ratings.",
+            test_id="developer-leaderboard-loading",
         ),
     )
 

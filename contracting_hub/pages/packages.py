@@ -2,7 +2,7 @@
 
 import reflex as rx
 
-from contracting_hub.components import app_shell, page_error_state, page_loading_state
+from contracting_hub.components import app_shell, once_loaded, page_error_state, page_loading_state
 from contracting_hub.components.primitives import (
     SUBMIT_ON_CHANGE,
     breadcrumbs,
@@ -135,25 +135,24 @@ def catalog_results():
             _kind_filter(),
             class_name="hub-toolbar",
         ),
-        rx.cond(
-            State.error != "",
-            page_error_state(
-                title="Packages could not be loaded",
-                body="Reload the page to try again.",
-                test_id="package-catalog-error",
-            ),
+        once_loaded(
             rx.cond(
-                State.loading,
-                page_loading_state(
-                    title="Loading packages",
-                    body="Reading the latest releases.",
-                    test_id="package-catalog-loading",
+                State.error != "",
+                page_error_state(
+                    title="Packages could not be loaded",
+                    body="Reload the page to try again.",
+                    test_id="package-catalog-error",
                 ),
                 rx.cond(
                     State.cards.length() > 0,
                     rx.el.div(rx.foreach(State.cards, _card), class_name="hub-cards hub-rise"),
                     _no_packages(),
                 ),
+            ),
+            page_loading_state(
+                title="Loading packages",
+                body="Reading the latest releases.",
+                test_id="package-catalog-loading",
             ),
         ),
         class_name="hub-stack",
@@ -334,19 +333,13 @@ def _release(release):
 
 def index():
     return app_shell(
-        rx.cond(
-            State.error != "",
-            page_error_state(
-                title="This release could not be loaded",
-                body="Reload the page to try again.",
-                test_id="package-release-error",
-            ),
+        once_loaded(
             rx.cond(
-                State.loading,
-                page_loading_state(
-                    title="Loading release",
-                    body="Reading its contracts and hashes.",
-                    test_id="package-release-loading",
+                State.error != "",
+                page_error_state(
+                    title="This release could not be loaded",
+                    body="Reload the page to try again.",
+                    test_id="package-release-error",
                 ),
                 rx.cond(
                     State.release,
@@ -357,6 +350,11 @@ def index():
                         link_button("Show all packages", HOME_ROUTE),
                     ),
                 ),
+            ),
+            page_loading_state(
+                title="Loading release",
+                body="Reading its contracts and hashes.",
+                test_id="package-release-loading",
             ),
         ),
         section="packages",

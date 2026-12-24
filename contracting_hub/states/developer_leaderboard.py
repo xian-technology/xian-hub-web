@@ -61,11 +61,6 @@ class DeveloperLeaderboardState(rx.State):
         return bool(self.leaderboard_entries)
 
     @rx.var
-    def is_loading(self) -> bool:
-        """Return whether the current leaderboard route is loading KPI data."""
-        return self.load_state == "loading"
-
-    @rx.var
     def has_load_error(self) -> bool:
         """Return whether the leaderboard route failed to resolve cleanly."""
         return self.load_state == "error" and bool(self.load_error_message)

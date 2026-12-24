@@ -16,7 +16,6 @@ class PackageState(rx.State):
     kind: str = ""
     release: Package | None = None
     error: str = ""
-    loading: bool = True
 
     @rx.var
     def is_filtered(self) -> bool:
@@ -38,7 +37,6 @@ class PackageState(rx.State):
                 self.cards = catalog(session, self.query, self.kind)
         except SQLAlchemyError:
             self.error = "Unable to load packages. Try again later."
-        self.loading = False
 
     def search(self, form: dict[str, Any]):
         filters = {k: form[k].strip() for k in ("kind", "query") if form.get(k, "").strip()}
@@ -56,7 +54,6 @@ class PackageState(rx.State):
                 self.release = detail(session, self._package_slug(), params.get("version"))
         except SQLAlchemyError:
             self.error = "Unable to load this release. Try again later."
-        self.loading = False
 
     def download_release(self):
         if not self.release:

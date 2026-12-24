@@ -93,11 +93,6 @@ class BrowseState(rx.State):
         return bool(self.result_cards)
 
     @rx.var
-    def is_loading(self) -> bool:
-        """Return whether the current browse route is resolving results."""
-        return self.load_state == "loading"
-
-    @rx.var
     def has_load_error(self) -> bool:
         """Return whether the browse route failed to load cleanly."""
         return self.load_state == "error" and bool(self.load_error_message)

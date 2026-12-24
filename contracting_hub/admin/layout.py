@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import reflex as rx
 
-from contracting_hub.components import app_shell, page_error_state, page_loading_state, status_badge
+from contracting_hub.components import (
+    app_shell,
+    once_loaded,
+    page_error_state,
+    page_loading_state,
+    status_badge,
+)
 from contracting_hub.components.primitives import empty_state, link_button
 from contracting_hub.utils.meta import ADMIN_CONTRACTS_ROUTE
 
@@ -22,11 +28,7 @@ def admin_page(
     """Render one admin page once its state has loaded, or say why it could not."""
     return app_shell(
         rx.box(
-            rx.cond(
-                state.is_loading,
-                page_loading_state(
-                    title=f"Loading {subject}", body=loading, test_id=f"{test_id}-loading"
-                ),
+            once_loaded(
                 rx.cond(
                     state.has_load_error,
                     page_error_state(
@@ -36,6 +38,9 @@ def admin_page(
                         action=link_button("Try again", route),
                     ),
                     rx.el.div(*content, class_name="hub-stack hub-rise"),
+                ),
+                page_loading_state(
+                    title=f"Loading {subject}", body=loading, test_id=f"{test_id}-loading"
                 ),
             ),
             custom_attrs={"data-testid": f"{test_id}-page"},

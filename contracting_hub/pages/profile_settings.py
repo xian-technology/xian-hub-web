@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import reflex as rx
 
-from contracting_hub.components import app_shell, page_error_state, page_loading_state, page_section
+from contracting_hub.components import (
+    app_shell,
+    once_loaded,
+    page_error_state,
+    page_loading_state,
+    page_section,
+)
 from contracting_hub.components.primitives import (
     avatar,
     bound_field,
@@ -149,13 +155,7 @@ def index() -> rx.Component:
     """Render the authenticated profile settings page."""
     return app_shell(
         rx.box(
-            rx.cond(
-                ProfileSettingsState.is_loading,
-                page_loading_state(
-                    title="Loading profile settings",
-                    body="Preparing your editable profile details.",
-                    test_id="profile-settings-loading",
-                ),
+            once_loaded(
                 rx.cond(
                     ProfileSettingsState.has_load_error,
                     page_error_state(
@@ -169,6 +169,11 @@ def index() -> rx.Component:
                         _avatar_panel(),
                         class_name="hub-settings",
                     ),
+                ),
+                page_loading_state(
+                    title="Loading profile settings",
+                    body="Preparing your editable profile details.",
+                    test_id="profile-settings-loading",
                 ),
             ),
             custom_attrs={"data-testid": "profile-settings-page"},

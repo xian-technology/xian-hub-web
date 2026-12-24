@@ -129,6 +129,13 @@ def _load_pages() -> tuple[tuple[str, object, str, object | None], ...]:
     )
 
 
+def _finish_loading(on_load: object) -> list[object]:
+    """Record which address was loaded once a page's own handlers have run."""
+    states_module = importlib.import_module("contracting_hub.states")
+    handlers = on_load if isinstance(on_load, list) else [on_load]
+    return [*handlers, states_module.NavigationState.finish_loading]
+
+
 def _load_theme_config() -> tuple[object, object]:
     """Load theme configuration after ensuring package imports are stable."""
     _ensure_project_root_on_path()
@@ -154,4 +161,4 @@ app = rx.App(
     api_transformer=_frontend_transformer(tuple(page[0] for page in PAGES)),
 )
 for route, component, title, on_load in PAGES:
-    app.add_page(component, route=route, title=title, on_load=on_load)
+    app.add_page(component, route=route, title=title, on_load=_finish_loading(on_load))

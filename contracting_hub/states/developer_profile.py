@@ -64,11 +64,6 @@ class DeveloperProfileState(rx.State):
     authored_contracts: list[DeveloperProfileContractPayload] = []
 
     @rx.var
-    def is_loading(self) -> bool:
-        """Return whether the current route is still resolving profile data."""
-        return self.load_state == "loading"
-
-    @rx.var
     def is_ready(self) -> bool:
         """Return whether the current route resolved a public developer profile."""
         return self.load_state == "ready"

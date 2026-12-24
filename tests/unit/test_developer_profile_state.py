@@ -122,7 +122,6 @@ def test_load_page_applies_missing_state_for_unknown_profile(monkeypatch) -> Non
 def test_state_derived_properties_cover_default_bio_and_missing_branches() -> None:
     state = _build_state("/developers/placeholder")
 
-    assert state.is_loading is True
     assert state.is_ready is False
     assert state.is_missing is False
     assert state.has_bio is False

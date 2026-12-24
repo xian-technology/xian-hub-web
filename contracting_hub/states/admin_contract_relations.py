@@ -101,11 +101,6 @@ class AdminContractRelationManagerState(rx.State):
         return self.current_user_id is not None
 
     @rx.var
-    def is_loading(self) -> bool:
-        """Return whether the relation-manager snapshot is loading."""
-        return self.load_state == "loading"
-
-    @rx.var
     def has_load_error(self) -> bool:
         """Return whether the relation-manager route failed to load."""
         return self.load_state == "error" and bool(self.load_error_message)

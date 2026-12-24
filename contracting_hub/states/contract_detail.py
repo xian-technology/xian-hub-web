@@ -162,11 +162,6 @@ class ContractDetailState(rx.State):
     source_repository_url: str = ""
 
     @rx.var
-    def is_loading(self) -> bool:
-        """Return whether the current route is loading detail data."""
-        return self.load_state == "loading"
-
-    @rx.var
     def is_ready(self) -> bool:
         """Return whether the current route resolved a visible contract."""
         return self.load_state == "ready"
