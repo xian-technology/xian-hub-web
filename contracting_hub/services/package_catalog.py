@@ -4,7 +4,7 @@ import json
 from io import BytesIO
 from typing import TypedDict
 from urllib.parse import urlencode
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from sqlmodel import Session
 
@@ -184,6 +184,13 @@ def verified_source(artifact: Artifact) -> str | None:
     return version.source_code
 
 
+def _archive_entry(path: str) -> ZipInfo:
+    """Name a file without the current time, so a release always downloads as the same bytes."""
+    entry = ZipInfo(path)
+    entry.compress_type = ZIP_DEFLATED
+    return entry
+
+
 def release_archive(release: Release) -> bytes | None:
     if not release.manifest_text:
         return None
@@ -204,10 +211,10 @@ def release_archive(release: Release) -> bytes | None:
         return None
     data = BytesIO()
     with ZipFile(data, "w", ZIP_DEFLATED) as archive:
-        archive.writestr("contract-bundle.json", release.manifest_text)
+        archive.writestr(_archive_entry("contract-bundle.json"), release.manifest_text)
         for artifact in release.artifacts:
             source = verified_source(artifact)
             if not valid_source_path(artifact.source_path or "") or source is None:
                 return None
-            archive.writestr(artifact.source_path, source)
+            archive.writestr(_archive_entry(artifact.source_path), source)
     return data.getvalue()

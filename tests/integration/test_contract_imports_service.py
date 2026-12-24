@@ -569,6 +569,23 @@ def test_upgrade_hands_off_legacy_nft_without_rewriting_history(tmp_path, monkey
     get_settings.cache_clear()
 
 
+def test_a_release_downloads_as_the_same_bytes_every_time(tmp_path, monkeypatch):
+    import io
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    from contracting_hub.services.package_catalog import download
+
+    path = _write_single_contract_manifest_fixture(tmp_path)
+    with Session(_build_engine()) as session:
+        import_contract_bundle_manifest(session=session, manifest_path=path)
+        first = download(session, "staking", "0.1.0")
+        monkeypatch.setattr("time.time", lambda: 2_000_000_000.0)
+
+        assert first and download(session, "staking", "0.1.0") == first
+        with ZipFile(io.BytesIO(first)) as archive:
+            assert {entry.compress_type for entry in archive.infolist()} == {ZIP_DEFLATED}
+
+
 def test_archive_rechecks_hashes_and_missing_manifest(tmp_path):
     from contracting_hub.models import ContractPackageRelease
     from contracting_hub.services.package_catalog import download
