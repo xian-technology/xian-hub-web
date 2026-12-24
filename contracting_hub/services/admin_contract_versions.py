@@ -223,7 +223,7 @@ def preview_admin_contract_version(
     repository = ContractVersionRepository(session)
     contract = _require_contract_for_version_manager(session, contract_slug=contract_slug)
     contract_id = _require_persisted_id(contract.id, label="contract")
-    normalized_version = _normalize_preview_semantic_version(semantic_version)
+    normalized_version = _require_semantic_version(semantic_version)
     normalized_source = _normalize_preview_source_code(source_code)
     normalized_changelog = _normalize_preview_changelog(changelog)
 
@@ -309,7 +309,7 @@ def create_admin_contract_version(
     version = create_contract_version(
         session=session,
         contract_slug=contract.slug,
-        semantic_version=semantic_version,
+        semantic_version=_require_semantic_version(semantic_version),
         source_code=source_code,
         changelog=changelog,
         status=PublicationStatus.PUBLISHED if publish_now else PublicationStatus.DRAFT,
@@ -352,7 +352,7 @@ def create_admin_contract_version(
     return version
 
 
-def _normalize_preview_semantic_version(value: str) -> str:
+def _require_semantic_version(value: str) -> str:
     try:
         return validate_semantic_version(value)
     except ValueError as error:

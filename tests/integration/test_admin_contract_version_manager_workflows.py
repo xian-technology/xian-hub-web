@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 import sqlalchemy as sa
 from reflex.model import ModelRegistry
 from sqlmodel import Session, select
@@ -15,6 +16,7 @@ from contracting_hub.models import (
     UserRole,
 )
 from contracting_hub.services.admin_contract_versions import (
+    AdminContractVersionManagerServiceError,
     create_admin_contract_version,
     load_admin_contract_version_manager_snapshot,
     preview_admin_contract_version,
@@ -249,3 +251,22 @@ def test_create_admin_contract_version_publishes_contract_and_writes_audit_log()
         assert contract.latest_published_version.semantic_version == "1.0.0"
         assert audit_log.summary == "Published version 1.0.0 for vault."
         assert [result.contract.slug for result in public_results] == ["vault"]
+
+
+@pytest.mark.parametrize("publish_now", [True, False])
+def test_an_unusable_version_number_is_explained_at_its_field(publish_now: bool) -> None:
+    engine = _build_engine()
+    with Session(engine) as session:
+        admin_token = _seed_admin_version_catalog(session)
+
+        with pytest.raises(AdminContractVersionManagerServiceError) as error:
+            create_admin_contract_version(
+                session=session,
+                session_token=admin_token,
+                contract_slug="drafts",
+                semantic_version="1.0",
+                source_code=_valid_source("bad version"),
+                publish_now=publish_now,
+            )
+
+        assert error.value.field == "semantic_version"
