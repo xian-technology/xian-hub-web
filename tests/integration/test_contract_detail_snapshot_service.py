@@ -313,6 +313,7 @@ def test_load_public_contract_detail_snapshot_selects_requested_visible_version(
     assert snapshot.selected_version_status is PublicationStatus.DEPRECATED
     assert snapshot.selected_version_source_code == "def seed():\n    return 'legacy escrow'\n"
     assert snapshot.selected_version_changelog == "Legacy release."
+    assert snapshot.selected_version_published_at == _timestamp(4)
     assert snapshot.selected_version_is_latest_public is False
     assert snapshot.selected_version_lint.status is LintStatus.FAIL
     assert snapshot.selected_version_lint.error_count == 1
@@ -388,6 +389,43 @@ def test_load_public_contract_detail_snapshot_builds_diff_from_previous_visible_
     assert "draft" not in snapshot.selected_version_diff.unified_diff
     assert "published" in snapshot.selected_version_diff.unified_diff
     assert "released" in snapshot.selected_version_diff.unified_diff
+
+
+@pytest.mark.parametrize("requested", ["9.9.9", "1.1.0", "latest"])
+def test_a_version_that_is_not_public_is_not_replaced_by_another(requested: str) -> None:
+    with Session(_build_engine()) as session:
+        contract = Contract(
+            slug="escrow",
+            contract_name="con_escrow",
+            display_name="Escrow",
+            short_summary="Curated escrow primitives.",
+            long_description="Protects multi-party settlements.",
+            status=PublicationStatus.PUBLISHED,
+        )
+        for version, status in (
+            ("1.0.0", PublicationStatus.PUBLISHED),
+            ("1.1.0", PublicationStatus.DRAFT),
+        ):
+            release = ContractVersion(
+                contract=contract,
+                semantic_version=version,
+                status=status,
+                source_code="def seed():\n    return 1\n",
+                source_hash_sha256="a" * 64,
+            )
+            session.add(release)
+            if status is PublicationStatus.PUBLISHED:
+                session.flush()
+                contract.latest_published_version = release
+        session.commit()
+
+        snapshot = load_public_contract_detail_snapshot(
+            session=session, slug="escrow", semantic_version=requested
+        )
+        assert not snapshot.found
+        assert load_public_contract_detail_snapshot(
+            session=session, slug="escrow", semantic_version=""
+        ).found
 
 
 def test_load_public_contract_detail_snapshot_includes_visible_related_contracts_only() -> None:

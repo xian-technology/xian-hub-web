@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
 import sqlalchemy as sa
 from sqlmodel import Session
@@ -275,25 +276,19 @@ def load_public_contract_detail_snapshot(
     latest_public_version = contract.latest_published_version or (
         detail.versions[0] if detail.versions else None
     )
-    selected_version = _resolve_selected_version(
-        versions=detail.versions,
-        latest_public_version=latest_public_version,
-        semantic_version=normalize_contract_detail_version(semantic_version),
-    )
+    selected_version = latest_public_version
+    if semantic_version:
+        selected_version = _find_version(detail.versions, semantic_version)
+        if selected_version is None:
+            return build_empty_contract_detail_snapshot(slug=normalized_slug)
     selected_version_diff = _build_selected_version_diff(
         versions=detail.versions,
         selected_version=selected_version,
     )
 
-    package_href = ""
-    if contract.owner_package_slug and selected_version:
-        for release in public_releases(session, contract.owner_package_slug):
-            if any(a.contract_version_id == selected_version.id for a in release.artifacts):
-                package_href = release_path(contract.owner_package_slug, release.semantic_version)
-                break
     return ContractDetailSnapshot(
         found=True,
-        package_href=package_href,
+        package_href=_build_package_href(session, contract, selected_version),
         slug=contract.slug,
         display_name=contract.display_name,
         contract_name=contract.contract_name,
@@ -309,15 +304,7 @@ def load_public_contract_detail_snapshot(
         primary_category_name=primary_category_name,
         category_names=category_names,
         tag_names=tuple(contract.tags),
-        selected_version=(
-            selected_version.semantic_version if selected_version is not None else None
-        ),
-        selected_version_status=selected_version.status if selected_version is not None else None,
-        selected_version_source_code=selected_version.source_code if selected_version else "",
-        selected_version_changelog=selected_version.changelog if selected_version else None,
-        selected_version_published_at=coerce_optional_utc_datetime(
-            selected_version.published_at if selected_version is not None else None
-        ),
+        **_build_selected_version_fields(selected_version),
         selected_version_is_latest_public=_version_is_latest_public(
             version=selected_version,
             latest_public_version=latest_public_version,
@@ -525,20 +512,36 @@ def build_empty_contract_detail_lint_summary() -> ContractDetailLintSummary:
     )
 
 
-def _resolve_selected_version(
-    *,
-    versions: tuple[ContractVersion, ...],
-    latest_public_version: ContractVersion | None,
-    semantic_version: str | None,
-) -> ContractVersion | None:
-    if semantic_version is not None:
-        for version in versions:
-            if version.semantic_version == semantic_version:
-                return version
+def _build_package_href(
+    session: Session, contract: Contract, version: ContractVersion | None
+) -> str:
+    """Link the package release that shipped this version, if one did."""
+    if not contract.owner_package_slug or version is None:
+        return ""
+    for release in public_releases(session, contract.owner_package_slug):
+        if any(artifact.contract_version_id == version.id for artifact in release.artifacts):
+            return release_path(contract.owner_package_slug, release.semantic_version)
+    return ""
 
-    if latest_public_version is not None:
-        return latest_public_version
-    return versions[0] if versions else None
+
+def _build_selected_version_fields(version: ContractVersion | None) -> dict[str, Any]:
+    """Describe the version on display, or none for a contract without a public one."""
+    return {
+        "selected_version": version.semantic_version if version else None,
+        "selected_version_status": version.status if version else None,
+        "selected_version_source_code": version.source_code if version else "",
+        "selected_version_changelog": version.changelog if version else None,
+        "selected_version_published_at": coerce_optional_utc_datetime(
+            version.published_at if version else None
+        ),
+    }
+
+
+def _find_version(
+    versions: tuple[ContractVersion, ...], semantic_version: str
+) -> ContractVersion | None:
+    requested = normalize_contract_detail_version(semantic_version)
+    return next((v for v in versions if v.semantic_version == requested), None)
 
 
 def _build_selected_version_diff(
