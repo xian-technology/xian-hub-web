@@ -16,14 +16,11 @@ from contracting_hub.services.profile_settings import (
 )
 from contracting_hub.services.profiles import (
     ProfileServiceError,
-    remove_profile_avatar,
-    replace_profile_avatar,
     update_profile,
 )
 from contracting_hub.states.auth import AUTH_SESSION_COOKIE_NAME
 from contracting_hub.utils.meta import HOME_ROUTE
 
-PROFILE_AVATAR_UPLOAD_ID = "profile-avatar-upload"
 _SETTINGS = get_settings()
 
 
@@ -57,9 +54,6 @@ class ProfileSettingsState(rx.State):
     profile_website_url_error: str = ""
     profile_github_url_error: str = ""
     profile_xian_profile_url_error: str = ""
-    avatar_storage_key: str = ""
-    avatar_success_message: str = ""
-    avatar_error_message: str = ""
 
     @rx.var
     def is_authenticated(self) -> bool:
@@ -96,42 +90,11 @@ class ProfileSettingsState(rx.State):
         """Return whether the authenticated shell header has a secondary line."""
         return bool(self.current_identity_secondary)
 
-    @rx.var
-    def has_avatar(self) -> bool:
-        """Return whether the current profile has a stored avatar."""
-        return bool(self.avatar_storage_key)
-
-    @rx.var
-    def avatar_fallback(self) -> str:
-        """Return initials used by the avatar placeholder."""
-        source = (
-            self.profile_display_name or self.profile_username or self.current_user_email or "UH"
-        )
-        letters = [part[0] for part in source.replace("@", " ").replace("_", " ").split() if part]
-        if not letters:
-            return "UH"
-        return "".join(letters[:2]).upper()
-
-    @rx.var
-    def avatar_status_label(self) -> str:
-        """Return the current avatar-management summary line."""
-        return "Avatar on file" if self.has_avatar else "No avatar uploaded yet"
-
-    @rx.var
-    def avatar_upload_help_text(self) -> str:
-        """Return the current avatar upload constraints in human-readable form."""
-        return (
-            "PNG, JPG, GIF, or WebP up to "
-            f"{_format_upload_limit(_SETTINGS.avatar_upload_max_bytes)}. "
-            "Selecting a file uploads it immediately."
-        )
-
     def load_page(self) -> rx.event.EventSpec | None:
         """Load the authenticated profile snapshot after the parent auth guard runs."""
         self.load_state = "loading"
         self.load_error_message = ""
         self._clear_profile_feedback()
-        self._clear_avatar_feedback()
         if self._refresh_current_user_id() is None:
             self.load_error_message = "Authentication is required to manage profile settings."
             self.load_state = "error"
@@ -163,7 +126,6 @@ class ProfileSettingsState(rx.State):
         self.auth_session_token = ""
         self._apply_user_snapshot(None)
         self._clear_profile_feedback()
-        self._clear_avatar_feedback()
         return rx.redirect(HOME_ROUTE, replace=True)
 
     def set_profile_username(self, value: str) -> None:
@@ -220,62 +182,6 @@ class ProfileSettingsState(rx.State):
         self.current_display_name = snapshot.display_name
         self.profile_success_message = "Profile updated."
 
-    def upload_avatar(self, files: list[rx.UploadFile]) -> None:
-        """Replace the current avatar image using the first uploaded file."""
-        self._clear_avatar_feedback()
-        user_id = self._refresh_current_user_id()
-        if user_id is None:
-            self.avatar_error_message = "Authentication is required to update your avatar."
-            return
-
-        if not files:
-            self.avatar_error_message = "Choose an avatar image to upload."
-            return
-
-        uploaded_file = files[0]
-        file_name = uploaded_file.filename or uploaded_file.name or "avatar-upload"
-        file_bytes = uploaded_file.file.read()
-        content_type = getattr(uploaded_file, "content_type", None)
-
-        try:
-            with session_scope() as session:
-                replace_profile_avatar(
-                    session=session,
-                    user_id=user_id,
-                    filename=file_name,
-                    content=file_bytes,
-                    content_type=content_type,
-                )
-                snapshot = load_private_profile_settings_snapshot(session=session, user_id=user_id)
-        except ProfileServiceError as error:
-            self.avatar_error_message = str(error)
-            return
-
-        self._apply_snapshot(snapshot)
-        self.avatar_success_message = "Avatar updated."
-
-    def remove_avatar(self) -> None:
-        """Remove the currently stored avatar file."""
-        self._clear_avatar_feedback()
-        user_id = self._refresh_current_user_id()
-        if user_id is None:
-            self.avatar_error_message = "Authentication is required to remove your avatar."
-            return
-        if not self.avatar_storage_key:
-            self.avatar_error_message = "No avatar is currently stored."
-            return
-
-        try:
-            with session_scope() as session:
-                remove_profile_avatar(session=session, user_id=user_id)
-                snapshot = load_private_profile_settings_snapshot(session=session, user_id=user_id)
-        except ProfileServiceError as error:
-            self.avatar_error_message = str(error)
-            return
-
-        self._apply_snapshot(snapshot)
-        self.avatar_success_message = "Avatar removed."
-
     def _load_snapshot(self) -> None:
         user_id = self.current_user_id
         if user_id is None:
@@ -304,7 +210,6 @@ class ProfileSettingsState(rx.State):
         self.profile_website_url = snapshot.website_url or ""
         self.profile_github_url = snapshot.github_url or ""
         self.profile_xian_profile_url = snapshot.xian_profile_url or ""
-        self.avatar_storage_key = snapshot.avatar_path or ""
 
     def _apply_user_snapshot(self, user: User | None) -> None:
         if user is None:
@@ -352,19 +257,7 @@ class ProfileSettingsState(rx.State):
         self.profile_github_url_error = ""
         self.profile_xian_profile_url_error = ""
 
-    def _clear_avatar_feedback(self) -> None:
-        self.avatar_success_message = ""
-        self.avatar_error_message = ""
-
-
-def _format_upload_limit(max_bytes: int) -> str:
-    megabytes = max_bytes / (1024 * 1024)
-    if megabytes.is_integer():
-        return f"{int(megabytes)} MB"
-    return f"{megabytes:.1f} MB"
-
 
 __all__ = [
-    "PROFILE_AVATAR_UPLOAD_ID",
     "ProfileSettingsState",
 ]

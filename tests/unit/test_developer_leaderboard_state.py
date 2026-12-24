@@ -61,7 +61,6 @@ def test_load_page_populates_leaderboard_state_from_snapshot(monkeypatch) -> Non
                 user_id=1,
                 username="alice",
                 display_name="Alice Builder",
-                avatar_path=None,
                 published_contract_count=3,
                 total_stars_received=12,
                 weighted_average_rating=4.75,

@@ -10,6 +10,7 @@ from contracting_hub.services.developer_kpis import (
     DeveloperLeaderboardSort,
     DeveloperLeaderboardTimeframe,
     build_developer_activity_window_start,
+    list_developer_leaderboard,
     normalize_developer_activity_window_days,
     normalize_developer_leaderboard_sort,
     normalize_developer_leaderboard_timeframe,
@@ -67,7 +68,6 @@ def test_developer_kpi_aggregate_recent_activity_count_sums_recent_metrics() -> 
         user_id=1,
         username="alice",
         display_name="Alice",
-        avatar_path=None,
         published_contract_count=2,
         total_stars_received=8,
         weighted_average_rating=4.25,
@@ -98,3 +98,12 @@ def test_developer_kpi_service_error_serializes_stable_payload() -> None:
         "message": "Leaderboard sort must be valid.",
         "details": {"value": "bogus"},
     }
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, "5"])
+def test_leaderboard_refuses_an_unusable_limit(limit) -> None:
+    with pytest.raises(DeveloperKPIServiceError) as error:
+        list_developer_leaderboard(session=None, limit=limit)
+
+    assert error.value.code is DeveloperKPIServiceErrorCode.INVALID_LIMIT
+    assert error.value.details == {"value": limit}

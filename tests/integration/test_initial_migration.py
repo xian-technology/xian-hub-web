@@ -120,3 +120,31 @@ def test_head_migration_creates_contract_search_index(tmp_path: Path, monkeypatc
         ).scalar_one()
 
     assert "CREATE VIRTUAL TABLE contract_search_index USING fts5" in search_schema_sql
+
+
+def test_dropping_the_picture_path_keeps_every_profile(tmp_path: Path, monkeypatch) -> None:
+    database_url = _database_url(tmp_path / "pictures.db")
+    monkeypatch.setenv("REFLEX_DB_URL", database_url)
+    get_settings.cache_clear()
+    alembic_config = _load_alembic_config()
+    command.upgrade(alembic_config, "72fc0afee321")
+    engine = sa.create_engine(database_url)
+    now = "2026-12-24 00:00:00"
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO users (id, email, password_hash, role, status, created_at, updated_at)"
+            " VALUES (1, 'alice@example.com', 'hash', 'USER', 'ACTIVE', ?, ?)",
+            (now, now),
+        )
+        connection.exec_driver_sql(
+            "INSERT INTO profiles (user_id, username, bio, avatar_path, created_at, updated_at)"
+            " VALUES (1, 'alice', 'Builds', 'avatars/alice.png', ?, ?)",
+            (now, now),
+        )
+
+    command.upgrade(alembic_config, "head")
+
+    with engine.connect() as connection:
+        [profile] = connection.exec_driver_sql("SELECT * FROM profiles").mappings()
+    assert "avatar_path" not in profile
+    assert (profile["user_id"], profile["username"], profile["bio"]) == (1, "alice", "Builds")

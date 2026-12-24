@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 from contextlib import contextmanager
 
 import pytest
@@ -62,13 +61,11 @@ def _build_snapshot(
     *,
     username: str = "alice",
     display_name: str | None = "Alice Validator",
-    avatar_path: str | None = None,
 ) -> PrivateProfileSettingsSnapshot:
     return PrivateProfileSettingsSnapshot(
         username=username,
         display_name=display_name,
         bio="Reusable treasury modules.",
-        avatar_path=avatar_path,
         website_url="https://example.com/alice",
         github_url="https://github.com/alice",
         xian_profile_url="https://xian.org/u/alice",
@@ -178,66 +175,6 @@ def test_submit_profile_maps_username_errors(monkeypatch) -> None:
     assert state.profile_username_error == "This username is already in use."
 
 
-def test_upload_avatar_stores_the_file_and_says_so(monkeypatch) -> None:
-    state = _build_state(PROFILE_SETTINGS_ROUTE)
-    _sign_in(monkeypatch)
-
-    captured: dict[str, object] = {}
-
-    def _fake_replace_profile_avatar(
-        *,
-        session,
-        user_id: int,
-        filename: str,
-        content: bytes,
-        content_type: str | None,
-    ) -> None:
-        assert session is not None
-        captured.update(
-            {
-                "user_id": user_id,
-                "filename": filename,
-                "content": content,
-                "content_type": content_type,
-            }
-        )
-
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.session_scope",
-        _fake_session_scope,
-    )
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.replace_profile_avatar",
-        _fake_replace_profile_avatar,
-    )
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.load_private_profile_settings_snapshot",
-        lambda **_kwargs: _build_snapshot(avatar_path="avatars/profile-images/alice-avatar.png"),
-    )
-
-    upload = type(
-        "FakeUpload",
-        (),
-        {
-            "filename": "avatar.png",
-            "name": "avatar.png",
-            "file": io.BytesIO(b"avatar-bytes"),
-            "content_type": "image/png",
-        },
-    )()
-
-    state.upload_avatar([upload])
-
-    assert captured == {
-        "user_id": 42,
-        "filename": "avatar.png",
-        "content": b"avatar-bytes",
-        "content_type": "image/png",
-    }
-    assert state.avatar_success_message == "Avatar updated."
-    assert state.avatar_storage_key == "avatars/profile-images/alice-avatar.png"
-
-
 def test_signed_out_profile_submission_preserves_form_and_shows_auth_error() -> None:
     state = _build_state(PROFILE_SETTINGS_ROUTE)
     state.profile_username = "pending_name"
@@ -303,87 +240,3 @@ def test_account_navigation_uses_available_identity_fields(
     assert state.current_identity_label == label
     assert state.current_identity_secondary == secondary
     assert state.has_current_identity_secondary == bool(secondary)
-
-
-@pytest.mark.parametrize(
-    ("display_name", "username", "email", "initials"),
-    [
-        ("Alice Validator", "alice", "alice@example.com", "AV"),
-        ("", "alice_ops", "alice@example.com", "AO"),
-        ("", "", "alice@example.com", "AE"),
-        ("", "", "", "U"),
-        ("   ", "alice", "alice@example.com", "UH"),
-    ],
-)
-def test_avatar_placeholder_uses_current_profile_identity(
-    display_name, username, email, initials
-) -> None:
-    state = _build_state(PROFILE_SETTINGS_ROUTE)
-    state.profile_display_name = display_name
-    state.profile_username = username
-    state.current_user_email = email
-
-    assert state.avatar_fallback == initials
-
-
-def test_avatar_removal_refreshes_profile_and_reports_success(monkeypatch) -> None:
-    state = _build_state(PROFILE_SETTINGS_ROUTE)
-    _sign_in(monkeypatch)
-    state.avatar_storage_key = "avatars/alice.png"
-    deleted = []
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.session_scope", _fake_session_scope
-    )
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.remove_profile_avatar",
-        lambda **kwargs: deleted.append(kwargs["user_id"]),
-    )
-    monkeypatch.setattr(
-        "contracting_hub.states.profile_settings.load_private_profile_settings_snapshot",
-        lambda **_kwargs: _build_snapshot(),
-    )
-
-    state.remove_avatar()
-
-    assert deleted == [42]
-    assert state.avatar_storage_key == ""
-    assert state.avatar_success_message == "Avatar removed."
-    assert state.avatar_status_label == "No avatar uploaded yet"
-
-
-@pytest.mark.parametrize(
-    ("authenticated", "message"),
-    [
-        (False, "Authentication is required to remove your avatar."),
-        (True, "No avatar is currently stored."),
-    ],
-)
-def test_avatar_removal_requires_account_and_existing_avatar(
-    monkeypatch, authenticated, message
-) -> None:
-    state = _build_state(PROFILE_SETTINGS_ROUTE)
-    if authenticated:
-        _sign_in(monkeypatch)
-
-    state.remove_avatar()
-
-    assert state.avatar_error_message == message
-    assert state.avatar_success_message == ""
-
-
-@pytest.mark.parametrize(
-    ("authenticated", "message"),
-    [
-        (False, "Authentication is required to update your avatar."),
-        (True, "Choose an avatar image to upload."),
-    ],
-)
-def test_avatar_upload_requires_account_and_file(monkeypatch, authenticated, message) -> None:
-    state = _build_state(PROFILE_SETTINGS_ROUTE)
-    if authenticated:
-        _sign_in(monkeypatch)
-
-    state.upload_avatar([])
-
-    assert state.avatar_error_message == message
-    assert state.avatar_success_message == ""

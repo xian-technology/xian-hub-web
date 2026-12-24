@@ -17,7 +17,6 @@ class PrivateProfileSettingsSnapshot:
     username: str
     display_name: str | None
     bio: str | None
-    avatar_path: str | None
     website_url: str | None
     github_url: str | None
     xian_profile_url: str | None
@@ -44,7 +43,6 @@ def load_private_profile_settings_snapshot(
         username="" if profile is None else profile.username,
         display_name=None if profile is None else profile.display_name,
         bio=None if profile is None else profile.bio,
-        avatar_path=None if profile is None else profile.avatar_path,
         website_url=None if profile is None else profile.website_url,
         github_url=None if profile is None else profile.github_url,
         xian_profile_url=None if profile is None else profile.xian_profile_url,

@@ -11,7 +11,6 @@ from contracting_hub.states.developer_leaderboard import DeveloperLeaderboardSta
 from contracting_hub.states.developer_profile import DeveloperProfileState
 from contracting_hub.states.navigation import NavigationState
 from contracting_hub.states.profile_settings import (
-    PROFILE_AVATAR_UPLOAD_ID,
     ProfileSettingsState,
 )
 
@@ -23,7 +22,6 @@ __all__ = [
     "DeveloperProfileState",
     "NavigationState",
     "POST_LOGIN_PATH_STORAGE_KEY",
-    "PROFILE_AVATAR_UPLOAD_ID",
     "AuthState",
     "ProfileSettingsState",
 ]

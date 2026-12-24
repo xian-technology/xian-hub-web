@@ -74,7 +74,6 @@ def test_load_public_developer_profile_snapshot_falls_back_to_zero_kpis(monkeypa
         user.profile = Profile(
             username="alice",
             display_name="Alice Builder",
-            avatar_path="avatars/alice.png",
         )
         session.add(user)
         session.commit()
@@ -94,7 +93,6 @@ def test_load_public_developer_profile_snapshot_falls_back_to_zero_kpis(monkeypa
     assert snapshot.found is True
     assert snapshot.username == "alice"
     assert snapshot.display_name == "Alice Builder"
-    assert snapshot.avatar_path == "avatars/alice.png"
     assert snapshot.published_contract_count == 0
     assert snapshot.total_stars_received == 0
     assert snapshot.activity_window_days == 14

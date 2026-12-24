@@ -23,8 +23,6 @@ def test_database_engine_enables_sqlite_foreign_keys() -> None:
         pragma_value = connection.exec_driver_sql("PRAGMA foreign_keys").scalar_one()
 
     assert pragma_value == 1
-    assert settings.uploads_dir.is_dir()
-    assert settings.avatar_upload_dir.is_dir()
     if settings.sqlite_database_path is not None:
         assert settings.sqlite_database_path.parent.is_dir()
         assert settings.sqlite_database_path.exists()

@@ -1,11 +1,8 @@
-from pathlib import Path
-
 import pytest
 import sqlalchemy as sa
 from reflex.model import ModelRegistry
 from sqlmodel import Session, select
 
-from contracting_hub.config import load_settings
 from contracting_hub.models import Profile, User, UserStatus
 from contracting_hub.services.auth import (
     hash_password,
@@ -17,8 +14,6 @@ from contracting_hub.services.auth import (
 from contracting_hub.services.profiles import (
     ProfileServiceError,
     ProfileServiceErrorCode,
-    remove_profile_avatar,
-    replace_profile_avatar,
     update_profile,
 )
 from contracting_hub.states import ProfileSettingsState
@@ -94,7 +89,6 @@ def test_open_settings_page_cannot_edit_after_the_session_ended(monkeypatch, end
         user = register_user(
             session=session, email="alice@example.com", username="alice", password="long enough"
         )
-        user.profile.avatar_path = "avatars/alice.png"
         login = login_user(session=session, email="alice@example.com", password="long enough")
         state.auth_session_token = login.session_token
         state.load_page()
@@ -106,16 +100,11 @@ def test_open_settings_page_cannot_edit_after_the_session_ended(monkeypatch, end
             logout_user(session=session, session_token=login.session_token)
 
     state.submit_profile({"username": "mallory"})
-    state.remove_avatar()
-    removal_error = state.avatar_error_message
-    state.upload_avatar([])
 
     assert state.profile_form_error == "Authentication is required to update your profile."
-    assert removal_error == "Authentication is required to remove your avatar."
-    assert state.avatar_error_message == "Authentication is required to update your avatar."
     with Session(engine) as session:
         profile = session.exec(select(Profile)).one()
-    assert (profile.username, profile.avatar_path) == ("alice", "avatars/alice.png")
+    assert profile.username == "alice"
 
 
 def test_update_profile_creates_missing_profile_rows_for_existing_users() -> None:
@@ -170,101 +159,15 @@ def test_update_profile_rejects_duplicate_username_for_another_user() -> None:
     assert error.value.field == "username"
 
 
-def test_replace_and_remove_profile_avatar_manage_files_and_profile_state(
-    tmp_path: Path,
-) -> None:
-    settings = load_settings(project_root=tmp_path, environ={}, env_file=tmp_path / ".env")
-    engine = _build_engine()
-
-    with Session(engine) as session:
+def test_update_profile_explains_an_unusable_username_at_its_field() -> None:
+    with Session(_build_engine()) as session:
         user = register_user(
-            session=session,
-            email="alice@example.com",
-            username="alice",
-            password="correct horse battery staple",
+            session=session, email="alice@example.com", username="alice", password="long enough"
         )
+        with pytest.raises(ProfileServiceError) as error:
+            update_profile(session=session, user_id=user.id, username="a b")
+        session.refresh(user.profile)
 
-        first_profile = replace_profile_avatar(
-            session=session,
-            user_id=user.id,
-            filename="Alice Portrait.png",
-            content=b"first-avatar",
-            content_type="image/png",
-            settings=settings,
-        )
-        first_avatar_path = settings.uploads_dir / first_profile.avatar_path
-        assert first_avatar_path.is_file()
-        assert first_avatar_path.read_bytes() == b"first-avatar"
-
-        second_profile = replace_profile_avatar(
-            session=session,
-            user_id=user.id,
-            filename="Alice Portrait 2.png",
-            content=b"second-avatar",
-            content_type="image/png",
-            settings=settings,
-        )
-        second_avatar_path = settings.uploads_dir / second_profile.avatar_path
-
-        assert second_avatar_path.is_file()
-        assert second_avatar_path.read_bytes() == b"second-avatar"
-        assert not first_avatar_path.exists()
-
-        cleared_profile = remove_profile_avatar(
-            session=session,
-            user_id=user.id,
-            settings=settings,
-        )
-
-    assert cleared_profile.avatar_path is None
-    assert not second_avatar_path.exists()
-
-
-def test_replace_profile_avatar_rolls_back_new_uploads_when_commit_fails(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    settings = load_settings(project_root=tmp_path, environ={}, env_file=tmp_path / ".env")
-    engine = _build_engine()
-
-    with Session(engine) as session:
-        user = register_user(
-            session=session,
-            email="alice@example.com",
-            username="alice",
-            password="correct horse battery staple",
-        )
-
-        original_profile = replace_profile_avatar(
-            session=session,
-            user_id=user.id,
-            filename="Alice Portrait.png",
-            content=b"first-avatar",
-            content_type="image/png",
-            settings=settings,
-        )
-        assert original_profile.avatar_path is not None
-        original_avatar_path = settings.uploads_dir / original_profile.avatar_path
-
-        def failing_commit() -> None:
-            raise RuntimeError("database unavailable")
-
-        monkeypatch.setattr(session, "commit", failing_commit)
-
-        with pytest.raises(RuntimeError, match="database unavailable"):
-            replace_profile_avatar(
-                session=session,
-                user_id=user.id,
-                filename="Alice Portrait 2.png",
-                content=b"second-avatar",
-                content_type="image/png",
-                settings=settings,
-            )
-
-        stored_profile = session.exec(select(Profile).where(Profile.user_id == user.id)).one()
-        stored_files = sorted(path for path in settings.uploads_dir.rglob("*") if path.is_file())
-
-    assert stored_profile.avatar_path == original_profile.avatar_path
-    assert original_avatar_path.is_file()
-    assert original_avatar_path.read_bytes() == b"first-avatar"
-    assert stored_files == [original_avatar_path]
+    assert error.value.code is ProfileServiceErrorCode.INVALID_USERNAME
+    assert error.value.field == "username"
+    assert user.profile.username == "alice"

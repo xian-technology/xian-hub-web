@@ -58,20 +58,5 @@ def test_authenticated_users_can_manage_profile_settings(
     expect(page.get_by_role("menu")).to_contain_text("@eve_ops")
     page.keyboard.press("Escape")
 
-    page.locator('[data-testid="avatar-upload"] input[type="file"]').set_input_files(
-        {
-            "name": "avatar.png",
-            "mimeType": "image/png",
-            "buffer": b"fake-avatar",
-        }
-    )
-
-    expect(profile_page).to_contain_text("Avatar updated.")
-    expect(profile_page).to_contain_text("Avatar on file")
-    expect(profile_page.get_by_role("button", name="Remove avatar")).to_be_visible()
-
-    profile_page.get_by_role("button", name="Remove avatar").click()
-
-    expect(profile_page).to_contain_text("Avatar removed.")
-    expect(profile_page).to_contain_text("No avatar uploaded yet")
+    expect(profile_page.locator('input[type="file"]')).to_have_count(0)
     assert [sent for sent in messages if "handle_frontend_exception" in sent] == []

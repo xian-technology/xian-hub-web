@@ -12,71 +12,21 @@ from contracting_hub.components import (
     page_section,
 )
 from contracting_hub.components.primitives import (
-    avatar,
     bound_field,
     link_button,
     message_banner,
     text_area,
 )
-from contracting_hub.config import get_settings
-from contracting_hub.states import PROFILE_AVATAR_UPLOAD_ID, AuthState, ProfileSettingsState
+from contracting_hub.states import AuthState, ProfileSettingsState
 from contracting_hub.utils.meta import PROFILE_SETTINGS_ROUTE
 
 ROUTE = PROFILE_SETTINGS_ROUTE
 ON_LOAD = [AuthState.guard_authenticated_route, ProfileSettingsState.load_page]
-_SETTINGS = get_settings()
-
-AVATAR_ACCEPT = {
-    "image/gif": [".gif"],
-    "image/jpeg": [".jpg", ".jpeg"],
-    "image/png": [".png"],
-    "image/webp": [".webp"],
-}
 
 
 def _profile_field(label: str, name: str, **props: object) -> rx.Component:
     return bound_field(
         ProfileSettingsState, label, name, form="profile", value=f"profile_{name}", **props
-    )
-
-
-def _avatar_panel() -> rx.Component:
-    state = ProfileSettingsState
-    return page_section(
-        rx.el.div(
-            avatar(state.avatar_fallback, size="3.6rem"),
-            rx.el.div(
-                rx.el.h2("Avatar", class_name="hub-subtitle"),
-                rx.el.span(state.avatar_status_label, class_name="hub-small hub-muted"),
-            ),
-            class_name="hub-person",
-        ),
-        message_banner(state.avatar_success_message, tone="success"),
-        message_banner(state.avatar_error_message, tone="error"),
-        rx.upload(
-            rx.icon("image-up", size=22),
-            rx.el.b("Choose an image or drop it here"),
-            rx.el.span(state.avatar_upload_help_text, class_name="hub-small hub-muted"),
-            id=PROFILE_AVATAR_UPLOAD_ID,
-            max_files=1,
-            multiple=False,
-            max_size=_SETTINGS.avatar_upload_max_bytes,
-            accept=AVATAR_ACCEPT,
-            on_drop=state.upload_avatar,
-            class_name="hub-dropzone",
-            border="1.5px dashed var(--hub-color-line-strong)",
-            padding="1.5rem 1.2rem",
-            custom_attrs={"aria-label": "Upload profile avatar", "data-testid": "avatar-upload"},
-        ),
-        rx.cond(
-            state.has_avatar,
-            rx.el.button(
-                "Remove avatar",
-                type="button",
-                class_name="hub-button",
-                on_click=state.remove_avatar,
-            ),
-        ),
     )
 
 
@@ -164,11 +114,7 @@ def index() -> rx.Component:
                         test_id="profile-settings-error",
                         action=link_button("Try again", PROFILE_SETTINGS_ROUTE),
                     ),
-                    rx.el.div(
-                        page_section(_profile_form()),
-                        _avatar_panel(),
-                        class_name="hub-settings",
-                    ),
+                    page_section(_profile_form()),
                 ),
                 page_loading_state(
                     title="Loading profile settings",

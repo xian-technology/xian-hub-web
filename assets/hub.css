@@ -397,11 +397,6 @@ a:hover > .hub-more svg, a.hub-more:hover svg, a:hover > * > .hub-more svg { tra
 .hub-auth .hub-page-title { font-size: 2.1rem }
 .hub-auth form { display: grid; gap: 1.1rem }
 .hub-auth .hub-seal { width: 3rem }
-.hub-dropzone { display: grid; justify-items: center; gap: .3rem; border-radius: var(--hub-radius-md); cursor: pointer; transition: border-color .2s, background-color .2s }
-.hub-dropzone.hub-dropzone:hover { border-color: var(--hub-color-seal); background: var(--hub-color-accent-soft) }
-
-.hub-settings { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: start; gap: 1.25rem }
-.hub-settings > .hub-panel:last-child { display: grid; gap: 1rem }
 
 /* Admin */
 
@@ -446,7 +441,7 @@ a:hover > .hub-more svg, a.hub-more:hover svg, a:hover > * > .hub-more svg { tra
   .hub-board-row > .hub-cell .hub-cell-label { display: inline; color: var(--hub-color-text-muted) }
 }
 @media (max-width: 52em) {
-  .hub-hero, .hub-api, .hub-versions, .hub-settings, .hub-split, .hub-admin-search, .hub-admin-row { grid-template-columns: minmax(0, 1fr) }
+  .hub-hero, .hub-api, .hub-versions, .hub-split, .hub-admin-search, .hub-admin-row { grid-template-columns: minmax(0, 1fr) }
   .hub-bar { flex-wrap: wrap; padding-block: .6rem }
   .hub-bar > .hub-nav { order: 3; width: 100%; margin-left: -.85rem }
   .hub-filters { grid-template-columns: repeat(2, minmax(0, 1fr)) }

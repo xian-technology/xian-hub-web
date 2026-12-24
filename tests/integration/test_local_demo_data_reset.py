@@ -107,26 +107,20 @@ def test_seed_local_development_data_with_demo_data_is_repeatable(tmp_path: Path
     assert second_report.demo_report.audit_logs_created == 0
 
 
-def test_reset_local_development_environment_rebuilds_database_and_uploads(
+def test_reset_local_development_environment_rebuilds_database(
     tmp_path: Path,
 ) -> None:
     instance_dir = tmp_path / "instance"
-    uploads_dir = tmp_path / "uploads"
-    avatar_dir = uploads_dir / "avatars"
     database_path = instance_dir / "contracting_hub_reset.db"
 
     instance_dir.mkdir(parents=True, exist_ok=True)
-    avatar_dir.mkdir(parents=True, exist_ok=True)
     database_path.write_text("stale database", encoding="utf-8")
     database_path.with_name(f"{database_path.name}-wal").write_text("wal", encoding="utf-8")
-    (avatar_dir / "stale-avatar.txt").write_text("stale", encoding="utf-8")
 
     settings = load_settings(
         project_root=PROJECT_ROOT,
         environ={
             "CONTRACTING_HUB_INSTANCE_DIR": str(instance_dir),
-            "CONTRACTING_HUB_UPLOADS_DIR": str(uploads_dir),
-            "CONTRACTING_HUB_AVATAR_UPLOAD_DIR": str(avatar_dir),
             "CONTRACTING_HUB_DB_PATH": str(database_path),
         },
         env_file=tmp_path / ".env",
@@ -136,13 +130,10 @@ def test_reset_local_development_environment_rebuilds_database_and_uploads(
 
     assert report.database_removed is True
     assert report.database_sidecars_removed == 1
-    assert report.uploads_cleared is True
     assert report.migrations_applied is True
     assert report.seed_report.demo_report is not None
     assert report.seed_report.demo_report.contracts_created == len(DEMO_CONTRACT_DEFINITIONS)
     assert database_path.exists()
-    assert avatar_dir.exists()
-    assert not (avatar_dir / "stale-avatar.txt").exists()
 
     engine = sa.create_engine(settings.database_url)
     with Session(engine) as session:

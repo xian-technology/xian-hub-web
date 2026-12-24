@@ -8,13 +8,10 @@ from urllib.parse import urlparse
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
-from contracting_hub.config import AppSettings
-from contracting_hub.integrations.storage import LocalFileStorage, UploadValidationError
 from contracting_hub.models import Contract, Profile
 from contracting_hub.repositories import AuthRepository
 from contracting_hub.services.auth import AuthServiceError, AuthServiceErrorCode, normalize_username
 from contracting_hub.services.contract_search import rebuild_contract_search_document
-from contracting_hub.services.uploads import delete_managed_upload, store_avatar_upload
 from contracting_hub.utils.errors import FieldError
 
 MAX_PROFILE_DISPLAY_NAME_LENGTH = 100
@@ -27,12 +24,10 @@ class ProfileServiceErrorCode(StrEnum):
     """Stable profile-service failures exposed to callers."""
 
     DUPLICATE_USERNAME = "duplicate_username"
-    INVALID_AVATAR = "invalid_avatar"
     INVALID_BIO = "invalid_bio"
     INVALID_DISPLAY_NAME = "invalid_display_name"
     INVALID_URL = "invalid_url"
     INVALID_USERNAME = "invalid_username"
-    PROFILE_NOT_FOUND = "profile_not_found"
     USER_NOT_FOUND = "user_not_found"
 
 
@@ -107,73 +102,6 @@ def update_profile(
     return profile
 
 
-def replace_profile_avatar(
-    *,
-    session: Session,
-    user_id: int,
-    filename: str,
-    content: bytes,
-    content_type: str | None,
-    settings: AppSettings | None = None,
-    storage: LocalFileStorage | None = None,
-) -> Profile:
-    """Replace the current avatar image for an existing user profile."""
-    profile = _require_existing_profile(session=session, user_id=user_id)
-
-    try:
-        stored_upload = store_avatar_upload(
-            filename=filename,
-            content=content,
-            content_type=content_type,
-            settings=settings,
-            storage=storage,
-        )
-    except UploadValidationError as error:
-        raise ProfileServiceError(
-            ProfileServiceErrorCode.INVALID_AVATAR,
-            str(error),
-            field="avatar",
-            details=error.as_payload(),
-        ) from error
-
-    previous_avatar_path = profile.avatar_path
-    profile.avatar_path = stored_upload.storage_key
-
-    try:
-        session.commit()
-    except Exception:
-        session.rollback()
-        delete_managed_upload(stored_upload.storage_key, settings=settings, storage=storage)
-        raise
-
-    session.refresh(profile)
-
-    if previous_avatar_path and previous_avatar_path != stored_upload.storage_key:
-        delete_managed_upload(previous_avatar_path, settings=settings, storage=storage)
-
-    return profile
-
-
-def remove_profile_avatar(
-    *,
-    session: Session,
-    user_id: int,
-    settings: AppSettings | None = None,
-    storage: LocalFileStorage | None = None,
-) -> Profile:
-    """Clear the current avatar image from an existing user profile."""
-    profile = _require_existing_profile(session=session, user_id=user_id)
-    previous_avatar_path = profile.avatar_path
-    if previous_avatar_path is None:
-        return profile
-
-    profile.avatar_path = None
-    session.commit()
-    session.refresh(profile)
-    delete_managed_upload(previous_avatar_path, settings=settings, storage=storage)
-    return profile
-
-
 def normalize_profile_display_name(display_name: str | None) -> str | None:
     """Trim an optional display name and enforce the stored length limit."""
     return _normalize_optional_text(
@@ -226,26 +154,6 @@ def normalize_profile_url(value: str | None, *, field: str) -> str | None:
         )
 
     return normalized_value
-
-
-def _require_existing_profile(*, session: Session, user_id: int) -> Profile:
-    repository = AuthRepository(session)
-    user = repository.get_user_by_id(user_id)
-    if user is None:
-        raise ProfileServiceError(
-            ProfileServiceErrorCode.USER_NOT_FOUND,
-            f"User {user_id!r} does not exist.",
-            field="user_id",
-            details={"user_id": user_id},
-        )
-    if user.profile is None:
-        raise ProfileServiceError(
-            ProfileServiceErrorCode.PROFILE_NOT_FOUND,
-            f"User {user_id!r} does not have a profile yet.",
-            field="profile",
-            details={"user_id": user_id},
-        )
-    return user.profile
 
 
 def _normalize_profile_username(username: str) -> str:
@@ -307,7 +215,5 @@ __all__ = [
     "normalize_profile_bio",
     "normalize_profile_display_name",
     "normalize_profile_url",
-    "remove_profile_avatar",
-    "replace_profile_avatar",
     "update_profile",
 ]

@@ -28,7 +28,6 @@ class DeveloperKPIRecord:
     user_id: int
     username: str
     display_name: str | None
-    avatar_path: str | None
     published_contract_count: int
     total_stars_received: int
     weighted_average_rating: float | None
@@ -110,7 +109,6 @@ class DeveloperKPIRepository:
                 User.id.label("user_id"),
                 Profile.username.label("username"),
                 Profile.display_name.label("display_name"),
-                Profile.avatar_path.label("avatar_path"),
                 sa.func.coalesce(contracts.c.published_contract_count, 0).label(
                     "published_contract_count"
                 ),
@@ -294,7 +292,6 @@ def _build_kpi_record(row: sa.RowMapping) -> DeveloperKPIRecord:
         user_id=int(row["user_id"]),
         username=str(row["username"]),
         display_name=row["display_name"],
-        avatar_path=row["avatar_path"],
         published_contract_count=int(row["published_contract_count"]),
         total_stars_received=int(row["total_stars_received"]),
         weighted_average_rating=(

@@ -243,7 +243,6 @@ def _build_kpi_aggregate(
         user_id=record.user_id,
         username=record.username,
         display_name=record.display_name,
-        avatar_path=record.avatar_path,
         published_contract_count=record.published_contract_count,
         total_stars_received=record.total_stars_received,
         weighted_average_rating=record.weighted_average_rating,

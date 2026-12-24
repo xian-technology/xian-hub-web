@@ -142,7 +142,6 @@ class Profile(TimestampedModel, table=True):
     username: str = sqlmodel.Field(max_length=32, unique=True, index=True)
     display_name: str | None = sqlmodel.Field(default=None, max_length=100)
     bio: str | None = sqlmodel.Field(default=None, max_length=1000)
-    avatar_path: str | None = sqlmodel.Field(default=None, max_length=500)
     website_url: str | None = sqlmodel.Field(default=None, max_length=500)
     github_url: str | None = sqlmodel.Field(default=None, max_length=500)
     xian_profile_url: str | None = sqlmodel.Field(default=None, max_length=500)

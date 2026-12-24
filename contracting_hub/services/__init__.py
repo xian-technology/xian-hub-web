@@ -189,8 +189,6 @@ from contracting_hub.services.profiles import (
     normalize_profile_bio,
     normalize_profile_display_name,
     normalize_profile_url,
-    remove_profile_avatar,
-    replace_profile_avatar,
     update_profile,
 )
 from contracting_hub.services.ratings import (
@@ -213,13 +211,6 @@ from contracting_hub.services.stars import (
     ContractStarToggleResult,
     contract_status_supports_stars,
     toggle_contract_star,
-)
-from contracting_hub.services.uploads import (
-    AVATAR_UPLOAD_SUBDIR,
-    build_avatar_upload_constraints,
-    delete_managed_upload,
-    get_upload_storage,
-    store_avatar_upload,
 )
 
 _CONTRACT_IMPORT_EXPORTS = {
@@ -247,7 +238,6 @@ def __getattr__(name: str) -> object:
 
 
 __all__ = [
-    "AVATAR_UPLOAD_SUBDIR",
     "AuthServiceError",
     "AuthServiceErrorCode",
     "AuthenticatedSession",
@@ -342,7 +332,6 @@ __all__ = [
     "ContractPackageServiceError",
     "ContractPackageServiceErrorCode",
     "attach_contract_version_to_package_release",
-    "build_avatar_upload_constraints",
     "build_session_token_hash",
     "build_bootstrap_admin_definition",
     "build_contract_browse_path",
@@ -364,12 +353,10 @@ __all__ = [
     "create_contract_version",
     "create_contract_package",
     "create_contract_package_release",
-    "delete_managed_upload",
     "ensure_contract_search_schema",
     "evaluate_route_guard",
     "extract_indexed_source_text",
     "get_developer_kpi_snapshot",
-    "get_upload_storage",
     "hash_password",
     "import_contract_bundle_manifest",
     "lint_contract_source_code",
@@ -412,14 +399,11 @@ __all__ = [
     "normalize_version_changelog",
     "rebuild_contract_search_document",
     "rebuild_contract_search_index",
-    "remove_profile_avatar",
-    "replace_profile_avatar",
     "require_admin_user",
     "require_authenticated_user",
     "search_contract_catalog",
     "seed_local_development_data",
     "seed_demo_catalog_data",
-    "store_avatar_upload",
     "submit_contract_rating",
     "toggle_contract_star",
     "ContractVersionServiceError",

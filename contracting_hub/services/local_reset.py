@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Iterator
@@ -29,7 +28,6 @@ class LocalResetReport:
 
     database_removed: bool
     database_sidecars_removed: int
-    uploads_cleared: bool
     migrations_applied: bool
     seed_report: BootstrapSeedReport
 
@@ -39,7 +37,7 @@ def reset_local_development_environment(
     settings: AppSettings | None = None,
     include_demo_data: bool = True,
 ) -> LocalResetReport:
-    """Reset the configured SQLite database, uploads, migrations, and seed data."""
+    """Reset the configured SQLite database, migrations, and seed data."""
     resolved_settings = settings or get_settings()
     if not resolved_settings.uses_sqlite or resolved_settings.sqlite_database_path is None:
         raise ValueError("Local reset only supports SQLite-backed configurations.")
@@ -47,7 +45,6 @@ def reset_local_development_environment(
     database_removed, database_sidecars_removed = _remove_sqlite_database_files(
         resolved_settings.sqlite_database_path
     )
-    uploads_cleared = _reset_uploads_directory(resolved_settings)
 
     with _temporary_settings_environment(resolved_settings):
         _upgrade_database_to_head(resolved_settings)
@@ -64,7 +61,6 @@ def reset_local_development_environment(
     return LocalResetReport(
         database_removed=database_removed,
         database_sidecars_removed=database_sidecars_removed,
-        uploads_cleared=uploads_cleared,
         migrations_applied=True,
         seed_report=seed_report,
     )
@@ -87,17 +83,6 @@ def _remove_sqlite_database_files(database_path) -> tuple[bool, int]:
     return database_removed, removed_sidecars
 
 
-def _reset_uploads_directory(settings: AppSettings) -> bool:
-    if settings.uploads_dir.exists():
-        shutil.rmtree(settings.uploads_dir)
-        cleared = True
-    else:
-        cleared = False
-
-    settings.ensure_local_paths()
-    return cleared
-
-
 def _upgrade_database_to_head(settings: AppSettings) -> None:
     command.upgrade(Config(str(settings.alembic_config_path)), "head")
 
@@ -107,8 +92,6 @@ def _temporary_settings_environment(settings: AppSettings) -> Iterator[None]:
     overrides = {
         "CONTRACTING_HUB_ENV": settings.environment,
         "CONTRACTING_HUB_INSTANCE_DIR": str(settings.instance_dir),
-        "CONTRACTING_HUB_UPLOADS_DIR": str(settings.uploads_dir),
-        "CONTRACTING_HUB_AVATAR_UPLOAD_DIR": str(settings.avatar_upload_dir),
         "CONTRACTING_HUB_DB_URL": settings.database_url,
         "REFLEX_DB_URL": settings.database_url,
     }
@@ -132,7 +115,6 @@ def _format_local_reset_report(report: LocalResetReport) -> str:
     lines = [
         f"database_removed={report.database_removed}",
         f"database_sidecars_removed={report.database_sidecars_removed}",
-        f"uploads_cleared={report.uploads_cleared}",
         f"migrations_applied={report.migrations_applied}",
     ]
     lines.append(_format_bootstrap_report(report.seed_report))
@@ -143,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     """Reset the configured local environment and print a concise summary."""
     parser = argparse.ArgumentParser(
         prog="python -m contracting_hub.services.local_reset",
-        description="Reset the configured local database, uploads, and demo seed data.",
+        description="Reset the configured local database and demo seed data.",
     )
     parser.add_argument(
         "--bootstrap-only",

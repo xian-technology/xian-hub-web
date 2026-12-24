@@ -366,7 +366,6 @@ def live_server_url(project_root: Path, tmp_path_factory: pytest.TempPathFactory
     """Launch a real Reflex app against deterministic public catalog data."""
     working_dir = tmp_path_factory.mktemp("e2e_reflex_app")
     database_path = working_dir / "contracting_hub_e2e.db"
-    uploads_dir = working_dir / "uploads"
     instance_dir = working_dir / "instance"
     log_path = working_dir / "reflex-app.log"
     engine = _build_seed_engine(database_path)
@@ -385,7 +384,6 @@ def live_server_url(project_root: Path, tmp_path_factory: pytest.TempPathFactory
             "CONTRACTING_HUB_ENV": "e2e",
             "CONTRACTING_HUB_DB_PATH": str(database_path),
             "CONTRACTING_HUB_INSTANCE_DIR": str(instance_dir),
-            "CONTRACTING_HUB_UPLOADS_DIR": str(uploads_dir),
             "CONTRACTING_HUB_PLAYGROUND_URL": "http://127.0.0.1:3210",
             "REFLEX_DB_URL": sqlite_url_for_path(database_path),
         }

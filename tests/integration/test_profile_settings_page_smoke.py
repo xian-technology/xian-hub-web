@@ -68,3 +68,11 @@ def test_profile_settings_page_renders_profile_without_server_playground_setting
 
     assert "Saved playground targets" not in rendered_text
     assert not any("playground-target-form" in prop for prop in rendered_props)
+
+
+def test_profile_settings_page_offers_no_picture_upload() -> None:
+    rendered = profile_settings_index().render()
+
+    assert "Save profile" in _rendered_text(rendered)
+    assert "Avatar" not in _rendered_text(rendered)
+    assert not any("upload" in prop.lower() for prop in _collect_props(rendered))

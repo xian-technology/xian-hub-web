@@ -50,7 +50,6 @@ class PublicDeveloperProfileSnapshot:
     username: str | None
     display_name: str
     bio: str | None
-    avatar_path: str | None
     website_url: str | None
     github_url: str | None
     xian_profile_url: str | None
@@ -90,7 +89,6 @@ def build_empty_public_developer_profile_snapshot(
         username=normalized_username,
         display_name="Developer profile",
         bio=None,
-        avatar_path=None,
         website_url=None,
         github_url=None,
         xian_profile_url=None,
@@ -149,7 +147,6 @@ def load_public_developer_profile_snapshot(
         username=profile.username,
         display_name=profile.display_name or profile.username,
         bio=profile.bio,
-        avatar_path=profile.avatar_path,
         website_url=profile.website_url,
         github_url=profile.github_url,
         xian_profile_url=profile.xian_profile_url,
@@ -205,7 +202,6 @@ def _build_zero_kpi_aggregate(
         user_id=profile.user_id,
         username=profile.username,
         display_name=profile.display_name,
-        avatar_path=profile.avatar_path,
         published_contract_count=0,
         total_stars_received=0,
         weighted_average_rating=None,

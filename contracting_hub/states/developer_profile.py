@@ -50,7 +50,6 @@ class DeveloperProfileState(rx.State):
     developer_username: str = ""
     display_name: str = "Developer profile"
     bio: str = ""
-    avatar_storage_key: str = ""
     profile_links: list[DeveloperProfileLinkPayload] = []
     published_contract_count_text: str = "0"
     star_total_text: str = "0"
@@ -137,7 +136,6 @@ class DeveloperProfileState(rx.State):
         self.developer_username = snapshot.username or ""
         self.display_name = snapshot.display_name
         self.bio = snapshot.bio or ""
-        self.avatar_storage_key = snapshot.avatar_path or ""
         self.profile_links = _serialize_profile_links(snapshot)
         self.published_contract_count_text = str(snapshot.published_contract_count)
         self.star_total_text = str(snapshot.total_stars_received)
@@ -157,7 +155,6 @@ class DeveloperProfileState(rx.State):
         self.developer_username = snapshot.username or ""
         self.display_name = "Developer profile"
         self.bio = ""
-        self.avatar_storage_key = ""
         self.profile_links = []
         self.published_contract_count_text = "0"
         self.star_total_text = "0"

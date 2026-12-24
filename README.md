@@ -233,10 +233,10 @@ database model.
 
 SQLite is the default and is sufficient for the expected hub workload: small
 curated release data, catalog search, admin curation, and ratings. Production
-deployments should put the SQLite database and upload
-directory on persistent storage and back them up. Move to Postgres only if the
-hub needs multi-writer operational scale, external BI access, or stronger
-managed database operations than a single-server SQLite deployment provides.
+deployments should put the SQLite database on persistent storage and back it
+up. Move to Postgres only if the hub needs multi-writer operational scale,
+external BI access, or stronger managed database operations than a
+single-server SQLite deployment provides.
 
 ## Tech Stack
 
@@ -263,15 +263,13 @@ managed database operations than a single-server SQLite deployment provides.
   - `models/` — SQLModel schema definitions.
   - `repositories/` — data-access layer.
   - `services/` — domain logic (auth, search, diffs, ratings).
-  - `integrations/` — external adapters (`xian-linter`, playground,
-    storage).
+  - `integrations/` — external adapters (`xian-linter`, playground).
   - `admin/` — admin workspace pages.
   - `utils/` — helpers and shared metadata.
 - `tests/` — `unit/`, `integration/`, `e2e/` (Playwright).
 - `migrations/` — Alembic migration scripts.
 - `assets/` — `hub.css` (design tokens, layout, light and dark themes,
   animations), self-hosted fonts and the favicon.
-- `uploads/`, `uploaded_files/` — runtime upload areas.
 - `rxconfig.py` — Reflex runtime configuration.
 - `pyproject.toml`, `uv.lock`, `alembic.ini` — packaging, dependency
   lock, migration config.
