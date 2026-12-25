@@ -17,12 +17,20 @@ jobs:
     defaults:
       run:
         working-directory: xian-hub-web
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
     steps:
       - name: Check out release tag
         uses: actions/checkout@v7
         with:
           path: xian-hub-web
           ref: ${{ github.ref }}
+
+      - name: Read release notes
+        id: notes
+        uses: xian-technology/xian-meta/.github/actions/release-notes@c9971a845320d885aacc4932731b96a7df353261 # main
+        with:
+          file: xian-hub-web/CHANGELOG.md
 
       - name: Check out xian-contracting
         uses: actions/checkout@v7
@@ -149,6 +157,7 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ needs.build.outputs.notes }}
         run: |
           release_flags=()
           if [[ "${GITHUB_REF_NAME}" == *"-"* ]]; then
@@ -158,5 +167,5 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --verify-tag \
             --title "xian-hub-web ${GITHUB_REF_NAME#v}" \
-            --generate-notes \
+            --notes "$RELEASE_NOTES" --generate-notes \
             "${release_flags[@]}"

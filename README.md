@@ -172,7 +172,8 @@ uv run pytest -x -q --timeout=30 tests/e2e
 
 ## Releases
 
-Pushing a `vX.Y.Z` tag runs the release workflow. It checks that `pyproject.toml` matches
+`CHANGELOG.md` sets the next version and becomes the release notes. Pushing a
+`vX.Y.Z` tag runs the release workflow. It checks that `pyproject.toml` matches
 the tag, runs Ruff, the unit tests and a Reflex export, builds the Python distributions,
 and creates the GitHub Release with them.
 
