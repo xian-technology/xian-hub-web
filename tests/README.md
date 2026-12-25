@@ -1,4 +1,10 @@
-# Test Suite
+# Tests
+
+## Purpose
+
+Tests of the catalog, the website and the import tools.
+
+## Running the Tests
 
 Install the development dependencies before running tests:
 
@@ -11,6 +17,8 @@ Playwright-backed browser tests also need the Chromium browser binary installed 
 ```bash
 uv run playwright install chromium
 ```
+
+## Contents
 
 Pytest markers are registered centrally and applied by test directory:
 

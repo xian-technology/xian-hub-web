@@ -29,7 +29,7 @@ pages, domain services, persistence, linting and source-only Playground links.
   versions. Importers should verify pinned owner-repo manifests before writing
   those records.
 - Schema changes need an Alembic migration under `../migrations/`; run
-  `uv run reflex db migrate` rather than editing the database directly.
+  `uv run alembic upgrade head` rather than editing the database directly.
 
 ## Next
 

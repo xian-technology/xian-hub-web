@@ -51,6 +51,33 @@ published snapshots for browsing, search, review, and deployment workflows.
 Importers should verify pinned owner-repo manifests before writing package
 release and artifact records.
 
+For a live hub, adding a contract should normally start in the owner repo:
+
+- Add reusable standalone contracts to `xian-contracts` under
+  `contracts/<package-name>/`, with package docs, tests or explicit test-gap
+  notes, and a package-local `contract-bundle.json`.
+- Add product-owned contract systems to the product repo that owns the release
+  lifecycle, for example `xian-dex`, `xian-nft`, or `xian-stable-protocol`.
+- Use direct manual hub admin entry only for drafts, emergency curation, or
+  temporary review entries. A manually entered contract is not the canonical
+  source unless it is later moved into an owner repo and imported from a pinned
+  manifest.
+
+A contract name belongs to one package and repository. Publish later versions
+through that owner. The Hub rejects a second owner even if the source matches.
+An imported contract cannot be renamed, moved to a different source repository
+or given a manual version from the admin editor.
+
+## Tables
+
+- `contract_packages` identify the source owner or product package.
+- `contract_package_releases` identify pinned releases, including source repo,
+  commit or tag, manifest path, and manifest hash.
+- `contract_package_release_artifacts` link one package release to the immutable
+  `contract_versions` that the hub displays and shares.
+
+Page rendering reads from the hub database, not from live GitHub requests.
+
 ## Importing Owner Repos
 
 Owner repos publish `xian.contract_bundle.v1` manifests when one release
@@ -75,6 +102,13 @@ The import is intentionally idempotent. Re-importing the same manifest reuses
 the existing rows. Re-importing a release with a different manifest hash, source
 commit, contract source hash, or artifact metadata fails so published catalog
 history remains append-only.
+
+For declared platform requirements, owner manifests can include
+`contracts[].metadata.platform_dependencies`. Imports preserve that declaration
+on the immutable artifact and show it in the selected version's release notes.
+Changing the declaration requires a new release identity; importing it does not
+install a service or activate a node keeper. Historical source versions and notes
+remain unchanged.
 
 ## Public discovery and downloads
 
