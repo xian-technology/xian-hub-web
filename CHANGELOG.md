@@ -20,6 +20,9 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
   the `CONTRACTING_HUB_AVATAR_*` settings. Files that were uploaded can be
   deleted by hand.
 
+- `CONTRACTING_HUB_ENV` accepts only `development` and `production`. With any
+  other spelling, session cookies were not marked as secure.
+
 ### Fixed
 
 - Registered users without the administrator role could read draft contracts.

@@ -381,7 +381,7 @@ def live_server_url(project_root: Path, tmp_path_factory: pytest.TempPathFactory
     env.update(
         {
             "PYTHONUNBUFFERED": "1",
-            "CONTRACTING_HUB_ENV": "e2e",
+            "CONTRACTING_HUB_ENV": "development",
             "CONTRACTING_HUB_DB_PATH": str(database_path),
             "CONTRACTING_HUB_INSTANCE_DIR": str(instance_dir),
             "CONTRACTING_HUB_PLAYGROUND_URL": "http://127.0.0.1:3210",

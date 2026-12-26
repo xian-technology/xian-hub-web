@@ -13,6 +13,7 @@ DEFAULT_ENV_FILE_NAME = ".env"
 DEFAULT_INSTANCE_DIR_NAME = ".local"
 DEFAULT_SQLITE_FILENAME = "contracting_hub.db"
 DEFAULT_ENVIRONMENT = "development"
+ENVIRONMENTS = (DEFAULT_ENVIRONMENT, "production")
 DEFAULT_BOOTSTRAP_ADMIN_EMAIL = "admin@contractinghub.local"
 DEFAULT_BOOTSTRAP_ADMIN_USERNAME = "admin"
 DEFAULT_BOOTSTRAP_ADMIN_DISPLAY_NAME = "Local Admin"
@@ -147,7 +148,12 @@ def load_settings(
     dotenv_values = _read_env_file(resolved_env_file)
     merged_environment = {**dotenv_values, **dict(os.environ if environ is None else environ)}
 
-    environment_name = merged_environment.get("CONTRACTING_HUB_ENV", DEFAULT_ENVIRONMENT)
+    environment_name = (
+        _read_optional_text(merged_environment.get("CONTRACTING_HUB_ENV")) or DEFAULT_ENVIRONMENT
+    )
+    if environment_name not in ENVIRONMENTS:
+        # Only "production" marks session cookies as Secure, so a typo must not pass.
+        raise ValueError(f"CONTRACTING_HUB_ENV must be one of: {', '.join(ENVIRONMENTS)}")
     instance_dir = (
         _resolve_path(
             merged_environment.get("CONTRACTING_HUB_INSTANCE_DIR"),

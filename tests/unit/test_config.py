@@ -6,22 +6,22 @@ from contracting_hub.config import load_settings, sqlite_url_for_path
 
 
 def test_explicit_empty_environment_does_not_read_process_settings(tmp_path, monkeypatch):
-    monkeypatch.setenv("CONTRACTING_HUB_ENV", "production")
+    monkeypatch.setenv("CONTRACTING_HUB_ENV", "development")
     monkeypatch.setenv("CONTRACTING_HUB_DB_PATH", "/host-only/production.db")
     env_file = tmp_path / ".env"
-    env_file.write_text("CONTRACTING_HUB_ENV=dotenv\n")
+    env_file.write_text("CONTRACTING_HUB_ENV=production\n")
 
     settings = load_settings(project_root=tmp_path, environ={}, env_file=env_file)
 
-    assert settings.environment == "dotenv"
+    assert settings.environment == "production"
     assert settings.sqlite_database_path == tmp_path / ".local" / "contracting_hub.db"
 
 
 def test_omitted_environment_reads_process_settings(tmp_path, monkeypatch):
-    monkeypatch.setenv("CONTRACTING_HUB_ENV", "process")
+    monkeypatch.setenv("CONTRACTING_HUB_ENV", "production")
     settings = load_settings(project_root=tmp_path, env_file=tmp_path / ".env")
 
-    assert settings.environment == "process"
+    assert settings.environment == "production"
 
 
 @pytest.mark.parametrize(
@@ -87,7 +87,7 @@ def test_load_settings_uses_local_sqlite_defaults(tmp_path: Path) -> None:
 def test_environment_variables_override_dotenv_values(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text(
-        ("CONTRACTING_HUB_ENV=staging\nCONTRACTING_HUB_DB_PATH=data/from-dotenv.db\n"),
+        ("CONTRACTING_HUB_ENV=development\nCONTRACTING_HUB_DB_PATH=data/from-dotenv.db\n"),
         encoding="utf-8",
     )
 
@@ -95,7 +95,7 @@ def test_environment_variables_override_dotenv_values(tmp_path: Path) -> None:
         project_root=tmp_path,
         env_file=env_file,
         environ={
-            "CONTRACTING_HUB_ENV": "test",
+            "CONTRACTING_HUB_ENV": "production",
             "REFLEX_DB_URL": "sqlite:///override.db",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_EMAIL": "ops@example.com",
             "CONTRACTING_HUB_BOOTSTRAP_ADMIN_USERNAME": "opsadmin",
@@ -107,7 +107,7 @@ def test_environment_variables_override_dotenv_values(tmp_path: Path) -> None:
 
     expected_database_path = (tmp_path / "override.db").resolve()
 
-    assert settings.environment == "test"
+    assert settings.environment == "production"
     assert settings.sqlite_database_path == expected_database_path
     assert settings.database_url == sqlite_url_for_path(expected_database_path)
     assert settings.bootstrap_admin_email == "ops@example.com"
@@ -141,3 +141,21 @@ def test_ensure_local_paths_creates_the_sqlite_directory(tmp_path: Path) -> None
     settings.ensure_local_paths()
 
     assert (tmp_path / "runtime").exists()
+
+
+@pytest.mark.parametrize("value", ["prod", "Production", "staging"])
+def test_an_unknown_environment_name_is_refused(tmp_path: Path, value: str) -> None:
+    # Anything but "production" would serve session cookies without Secure.
+    with pytest.raises(ValueError, match="CONTRACTING_HUB_ENV"):
+        load_settings(
+            project_root=tmp_path,
+            environ={"CONTRACTING_HUB_ENV": value},
+            env_file=tmp_path / ".env",
+        )
+
+
+def test_an_empty_environment_name_means_development(tmp_path: Path) -> None:
+    settings = load_settings(
+        project_root=tmp_path, environ={"CONTRACTING_HUB_ENV": ""}, env_file=tmp_path / ".env"
+    )
+    assert settings.environment == "development"
