@@ -17,6 +17,8 @@ window.seen = new Set();
 
 
 def _headings(page: Page) -> set[str]:
+    # Playwright can see the new heading before the frame recorder does.
+    page.evaluate("() => new Promise(requestAnimationFrame)")
     return set(page.evaluate("[...window.seen]"))
 
 
