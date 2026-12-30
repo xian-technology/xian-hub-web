@@ -25,7 +25,7 @@ ENTRIES = {
     ),
     "xian-names": (
         "product",
-        "Give accounts readable names, for a year or forever, and sell names in auctions.",
+        "Give accounts readable names, for a year or forever, and trade them by auction or offer.",
     ),
     "xian-dao": (
         "product",
