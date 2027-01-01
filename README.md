@@ -42,7 +42,8 @@ flowchart LR
 
 ## Quick Start
 
-You need Python 3.14 and [`uv`](https://docs.astral.sh/uv/).
+You need Python 3.14 and [`uv`](https://docs.astral.sh/uv/). In a development
+workspace, keep `xian-linter`, `xian-py` and `xian-contracting` beside this repo.
 
 ```bash
 uv sync --extra dev
@@ -51,12 +52,23 @@ uv run alembic upgrade head       # create or migrate the database
 uv run uvicorn contracting_hub.app:app --reload --port 3000   # http://localhost:3000
 ```
 
+For a standalone installation, unpack the `contracting_hub-*.tar.gz` release
+asset and run these commands from its root. The archive includes the database
+migrations. Before upgrading, back up your database and set
+`CONTRACTING_HUB_DB_PATH` to its existing location.
+
+```bash
+uv sync --no-sources
+uv run --no-sources alembic upgrade head
+uv run --no-sources uvicorn contracting_hub.app:app --port 3000
+```
+
 Mails appear in the terminal until you set a mail server. Open the link from there to
 confirm the address of an account.
 
 Fill the catalog from sibling checkouts. This publishes DEX, NFT, Stable Protocol,
-Nameservice, Staking and Reflection Token in one transaction, and updates their summaries
-when you run it again:
+Xian Names, Xian DAO, Staking and Reflection Token in one transaction, and updates
+their summaries when you run it again:
 
 ```bash
 uv run python -m contracting_hub.services.showcase ..

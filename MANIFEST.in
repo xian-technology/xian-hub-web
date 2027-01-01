@@ -1,0 +1,3 @@
+include .env.example alembic.ini
+include migrations/README migrations/env.py migrations/script.py.mako
+include migrations/versions/*.py

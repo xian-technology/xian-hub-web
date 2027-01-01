@@ -6,6 +6,15 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ## Unreleased
 
+## 0.6.0 - 2027-01-01
+
+### Breaking
+
+- Replace the Reflex start command. Back up your existing database and run
+  `uv run alembic upgrade head` before starting the new server with
+  `uv run uvicorn contracting_hub.app:app --port 8001`. Production deployments
+  should set `CONTRACTING_HUB_ENV=production` and forward the `Host` header.
+
 ### Added
 
 - The catalog import includes the Reflection Token, marked as a candidate.
@@ -14,10 +23,8 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ### Changed
 
-- The site no longer uses Reflex, and its badge is gone. The server renders every
-  page itself, so pages are smaller, work without JavaScript and need neither Node.js
-  nor a WebSocket. Start it with
-  `uv run uvicorn contracting_hub.app:app --port 8001`; the database stays as it is.
+- The server renders each page. Pages are smaller, work without JavaScript
+  and need neither Node.js nor a WebSocket.
 - An unknown package, contract or developer answers with HTTP 404, and a filter,
   a tab or a page of a list has its own address.
 - Failed sign-ins count per browser instead of per connection.
@@ -25,6 +32,9 @@ Earlier releases are on [GitHub](https://github.com/xian-technology/xian-hub-web
 
 ### Fixed
 
+- The source archive includes the database migrations, Alembic configuration
+  and example environment file needed to set up or upgrade a site.
+- The Python package reports the version of the installed release.
 - The sitemap uses the address in `CONTRACTING_HUB_PUBLIC_URL` instead of
   `localhost`. It lists every package and contract, and no longer the sign-in,
   settings and admin pages. Without that address there is no sitemap.

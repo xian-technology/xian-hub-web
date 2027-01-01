@@ -37,21 +37,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 22ab2132786756321cb440b114a094a29ea2fb8d
+          ref: 5c6998e0dd119a7da67a0302a5e42aae7d2b4d96
           path: xian-contracting
 
       - name: Check out xian-linter
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-linter
-          ref: f41641e7fffc9989c7d800ab1504cdb76f51d4d9
+          ref: b0f6cbfc9f613bfaef437663e455057999ba34a6
           path: xian-linter
 
       - name: Check out xian-py
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
-          ref: 06724f12a3a91754ed01985615b9c20982c208ac
+          ref: e4950ddb2bf339cc9b79c30ed12003f4538677c4
           path: xian-py
 
       - name: Set up Python 3.14
@@ -87,6 +87,14 @@ jobs:
         run: |
           rm -rf dist
           uv build
+
+      - name: Check database setup files in the source distribution
+        run: |
+          unpacked=$(mktemp -d)
+          tar -xzf dist/*.tar.gz -C "$unpacked" --strip-components=1
+          for file in .env.example alembic.ini migrations/env.py migrations/versions/*.py; do
+            cmp "$file" "$unpacked/$file"
+          done
 
       - name: Verify distribution artifacts
         uses: xian-technology/xian-meta/.github/actions/check-dist@ad0b80b8e25941ae7380df3da9752b83a325aa83 # main
